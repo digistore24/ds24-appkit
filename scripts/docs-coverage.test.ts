@@ -244,6 +244,7 @@ const GENERATED = new Map([
   ["product-brief.md", "written by market-research, or minimally by build-app step 0 when the idea was already there"],
   ["app.md", "this app's own notebook — created by build-app, grown per feature"],
   ["design.md", "this app's visual identity — written by the skill design"],
+  ["hosting.md", "this app's host when it is not Render — written by setup-hosting from references/other-host.md"],
   [
     "plan.md",
     "what is still TO be built — written by build-app step 1f, or by market-research phase 5; each line moves into app.md once it exists",

@@ -127,10 +127,15 @@ describe("the greeting after a compaction", () => {
     expect(customerLanguage(null)).toBeNull();
     expect(afterCompactText({ language: "German" })).toContain("Here that language is German");
     expect(afterCompactText()).not.toContain("Here that language is");
-    // The real hook run above reads THIS app's docs/app.md: none in a fresh app,
-    // a filled-in one as soon as somebody has built here. Both have to be green.
-    const notebook = path.join(ROOT, "docs", "app.md");
-    const language = existsSync(notebook) ? customerLanguage(readFileSync(notebook, "utf8")) : null;
+    // The real hook run above reads THIS app's state: nothing in a fresh app, a
+    // language as soon as somebody has typed here (.dev/customer-language, the
+    // language guard's memory) or built here (docs/app.md). Both have to be
+    // green — so the expectation asks the SAME source the hook asks. Reading
+    // docs/app.md alone went red in a customer's app the moment the guard had
+    // remembered a language and no app.md existed yet (measured 2026-12-19).
+    const { LANGUAGES, knownLanguage } = await import("./dev/hooks/language-guard.mjs");
+    const code = knownLanguage(ROOT);
+    const language = code ? LANGUAGES[code as keyof typeof LANGUAGES].name : null;
     if (language) expect(run.stdout).toContain(`Here that language is ${language}`);
     else expect(run.stdout).not.toContain("Here that language is");
   });

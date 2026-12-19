@@ -83,6 +83,7 @@ host — never into the chat.
 
 | # | Task | Who | Action | Done when |
 |---|---|---|---|---|
+| C0 | The host researched, before anything is booked | you | skill `setup-hosting` → `references/other-host.md`: the five needs with the host's own docs as source, the plans and the monthly total, every row below translated into this host | `docs/hosting.md` committed; the user said yes to host and price — or the research found a missing need and the answer is Render |
 | C1 | Account, and a project for the app | user | at the host | signed in |
 | C2 | A managed Postgres, with backups ON | user / you | at the host; the connection string goes into `DATABASE_URL` through the host's own binding, not pasted | the host shows the database running and its backup schedule |
 | C3 | The app from the repository | you / user | build `npm ci && npm run build`, start `npm run start` (reads `PORT`) — or a container from `Dockerfile.selfhost` (`docker build -f Dockerfile.selfhost .`; its start command migrates first) | a build log that ends in success |
@@ -121,7 +122,7 @@ answer.
 | # | Task | Who | Command | Done when |
 |---|---|---|---|---|
 | E1 | The live product set + IPN | you, then user | `node run.mjs ds24-sync --env prod` — it stops and lists what it would create on the LIVE account. Read every line out by name; on the user's yes, the same command with `--create-new`. 🚨 A product that already sells must never appear in that list | the run ends without warnings; `productIds.prod` filled; `DIGISTORE_IPN_PASSPHRASE_PROD` and `DIGISTORE_IPN_DOMAIN_ID_PROD` are in `.env` |
-| E2 | The secrets at the host | you | `node run.mjs ds24-ipn-secrets --env prod` (plan, names the target — get the user's yes that it IS the live app), then one of: Render `--host render --apply` (`RENDER_API_KEY` in `.env`, created by the user); a host with a CLI `--apply --set-command "<cli> … {key}={value}"`; a dashboard `--to-file .dev/host-secrets.env`, the user pastes it, the file is deleted. Last: `--check` | "the app accepts Digistore24's signature" |
+| E2 | The secrets at the host | you | `node run.mjs ds24-ipn-secrets --env prod` (plan, names the target — get the user's yes that it IS the live app), then one of: Render `--host render --apply` (`RENDER_API_KEY` in `.env`, created by the user); a host with a CLI `--apply --set-command "<cli> … {key}={value}"` (the template is in `docs/hosting.md`); a dashboard `--to-file .dev/host-secrets.env`, the user pastes it, the file is deleted. Last: `--check` | "the app accepts Digistore24's signature" |
 | E3 | Prices are the sync's | you | tell the user in one sentence: the payment plans were copied from `config/digistore-products.json`; editing them at Digistore24 is overwritten by the next sync | said |
 | E4 | Each live order form looked at | you + user | open every live product's order form | no product shows Digistore24's default plan — `docs/digistore-integration.md` → *The plan on the product* |
 | E5 | The test-purchase key rotated | you | `node run.mjs ds24-testpay --recreate` | the old key from development is dead |
@@ -152,7 +153,7 @@ answer.
 | G1 | The gateways against LIVE | you | skills `ux-gateway`, `security-gateway`, `performance-gateway` | each wrote a dated report into `docs/reports/` |
 | G2 | Somebody hears it first when it breaks | you | skill `setup-monitoring` (an uptime check on `/api/readyz`) | an alert reaches the operator |
 | G3 | A backup that has been restored once | user | at the host: restore the database to a new instance, look, delete it (Render: *Recovery*) | done once, dated |
-| G4 | The rollback is known | user | where the host rolls back to the previous deploy | they can name the button |
+| G4 | The rollback is known | user | where the host rolls back to the previous deploy (another host: `docs/hosting.md`) | they can name the button |
 | G5 | Where things stand | you | `node run.mjs journey` | phase 3 reads done; `/dashboard/admin/launch` shows the live state |
 
 Running it from here on — the rounds an app that is live keeps owing — is

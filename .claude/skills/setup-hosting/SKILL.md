@@ -1,6 +1,6 @@
 ---
 name: setup-hosting
-description: Puts the app on a server — Render by default, or a host the user already has — says what they have to book and what it costs, and sets the whole deploy up with Postgres and a domain. Use this when the user wants to deploy, go online, "put it on a server", asks which host to choose, what hosting costs, mentions Render, Railway, a VPS, Vercel, an account, an API token or the environment variables, or when go-live reaches the hosting step.
+description: Puts the app on a server — Render by default, or a host the user already has — says what they have to book and what it costs, and sets the whole deploy up with Postgres and a domain. Use this when the user wants to deploy, go online, "put it on a server", asks which host to choose, what hosting costs, mentions Render, Railway, DigitalOcean, a VPS, Vercel, an account, an API token or the environment variables, or when go-live reaches the hosting step.
 ---
 <!-- Copyright (c) 2026 Digistore24 Inc, St. Petersburg, USA — SPDX-License-Identifier: MIT -->
 
@@ -66,7 +66,7 @@ after the first deploy.
 
 **There are no prices in this repository, on purpose** — they change, and a
 number somebody budgeted on is worse when it is stale than when it is missing.
-So look them up, at the moment you need them.
+So look them up, at the moment you need them. (The one price written down is the user's own `docs/hosting.md` for a host that is not Render — dated, with its source.)
 
 Before the user books anything, fetch the current pricing pages and give the
 **whole** picture, because a test go-live costs the same four things a launch
@@ -291,7 +291,8 @@ Frankfurt, wires `DATABASE_URL`, sets the migration as the pre-deploy command
 and generates `AUTH_SECRET`, `CRON_SECRET` and `DIAGNOSTICS_SECRET`; Render then
 asks once for every value marked `sync: false` — give them the list from
 `docs/deploy-runbook.md` part B. **On another host:** part C of that file, row
-by row.
+by row, from the `docs/hosting.md` that
+[`references/other-host.md`](references/other-host.md) had you write first.
 
 Whatever the host, five things have to be true when you are finished, and it is
 worth checking them as five separate questions:
@@ -407,8 +408,11 @@ Say that in one sentence and start it.
 1. **Say the price before they book.** Once, in a sentence, without drama.
 2. **Never a free tier without naming what it costs them** — a sleeping app and
    an expiring database, both discovered late.
-3. **Render unless the user already has a host** — and then that host by
-   `docs/deploy-runbook.md`, said plainly to be one the template does not test.
+3. **Render unless the user already has a host** — and then that host
+   RESEARCHED before anything is booked, by
+   [`references/other-host.md`](references/other-host.md): the five needs with
+   sources, the account and the price, every runbook row on that host, written
+   into `docs/hosting.md` — said plainly to be one the template does not test.
 4. **A hosting token never touches the repo or the chat**; `RENDER_API_KEY`
    goes into `.env` by the user's own hand.
 5. **The migration belongs in the deploy**, not in your good intentions.
