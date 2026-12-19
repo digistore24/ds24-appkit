@@ -329,7 +329,18 @@ export async function inspect({ quick = false } = {}) {
   }
 
   // ── the tools ─────────────────────────────────────────────────────────────
-  add({ id: "npm", label: "npm", ok: await hasCommand("npm"), detail: "comes with Node.js", fix: await withPlatformFix("node") });
+  // Never the Node install as the fix: this line runs IN Node, so a missing npm
+  // is a terminal that cannot see it (a PATH set after it opened), not a
+  // missing Node. Telling a beginner to reinstall Node sent them round in a
+  // circle (field report 2026-11, Windows — where the actual cause turned out
+  // to be the launcher picking npm's bash script, fixed in proc.mjs).
+  add({
+    id: "npm",
+    label: "npm",
+    ok: await hasCommand("npm"),
+    detail: "not found by this terminal",
+    fix: FIXES.npm,
+  });
   add({ id: "git", label: "git", ok: await hasCommand("git"), fix: await withPlatformFix("git") });
 
   // Which database this machine ends up running — and, on the first run, the

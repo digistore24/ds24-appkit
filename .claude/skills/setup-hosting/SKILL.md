@@ -418,7 +418,8 @@ The app is online. What makes it *sell* is the next thing, and it belongs to
 **`go-live`**: `node run.mjs ds24-sync --env prod` (with `APP_URL_PROD` set)
 to create the LIVE product set and point its IPN at the real domain — the
 `[DEV]` products the user tested with stay local — then product approval, the
-IPN secrets copied to the host, and a test purchase played through end to end.
+IPN secrets put at the host (`node run.mjs ds24-ipn-secrets --env prod`, which
+also proves the live app accepts them), and a test purchase played through end to end.
 Say that in one sentence and start it.
 
 ## The rules

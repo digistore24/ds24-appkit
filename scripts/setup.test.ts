@@ -50,6 +50,22 @@ describe("every tool can be installed on all three systems", () => {
   });
 });
 
+describe("a missing npm is a terminal question, not a Node install", () => {
+  it("doctor's npm check never offers to install Node first", () => {
+    // doctor runs IN Node — so when npm is missing, Node is there. The fix
+    // reopens the terminal and the AI program; reinstalling is the last resort.
+    const src = read("scripts/dev/doctor.mjs");
+    const at = src.indexOf('id: "npm"');
+    expect(at).toBeGreaterThan(0);
+    const call = src.slice(at, src.indexOf("});", at));
+    expect(call).toContain("fix: FIXES.npm");
+    expect(call).not.toContain('withPlatformFix("node")');
+    for (const platform of PLATFORMS) {
+      expect(fixLine((FIXES as Record<string, Record<string, object>>).npm[platform])).toMatch(/open both again/);
+    }
+  });
+});
+
 // Why this is a test and not a note in the file: the moment a document carries
 // its own `brew install …`, there are two tables. The one in doctor.mjs gets
 // maintained because commands run through it; the copy in the prose does not,

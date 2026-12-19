@@ -427,3 +427,25 @@ checkout (in DEV it carries the test-payment parameter by itself).
 
 A page that answers all five but looks like a settings screen fails the test
 too — that is what section 1's visual rule is for.
+
+---
+
+## Search engines — `/sitemap.xml` and `/robots.txt`
+
+Both ship, and both read one file: **`lib/seo/indexing.ts`**.
+
+- **Only PRODUCTION on a real address is indexed.** STAGING and DEV answer
+  `Disallow: /` and an empty sitemap — derived from `APP_ENV` and `APP_URL`,
+  never switched by hand, so a `test.<domain>` app never competes with the live
+  one in a search.
+- **Which pages are listed is a decision, written in two lists**:
+  `INDEXED_PAGES` (shipped: `/`, `/plans`, Impressum, Datenschutz) and
+  `NOT_INDEXED` (sign-in, post-purchase, members' area, API, embeds).
+  `lib/seo/indexing.test.ts` fails on a public page that is in neither — so a
+  new public page (a guide, a landing page per audience) gets one line there.
+- **A page with many entries** (`/guide/[slug]`) lists them in `app/sitemap.ts`,
+  read from the same place the page reads them, with no invented
+  `lastModified`.
+
+Submitting the sitemap is one step in Google Search Console, the same place
+`go-live` sends the domain to be verified.

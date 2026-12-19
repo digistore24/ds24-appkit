@@ -31,6 +31,7 @@ import { adapterFor, imageAdapterFor } from "./providers/registry";
 import {
   DEFAULT_TIMEOUT_MS,
   ProviderError,
+  isTruncated,
   type GeneratedImage,
   type ModelMessage,
   type PromptBlock,
@@ -64,6 +65,12 @@ export interface TaskInput {
   tools?: ToolDefinition[];
   /** "none" forces a text answer. Only sent when `tools` is present. */
   toolChoice?: "auto" | "none";
+  /**
+   * `false` for a call that must report a busy provider rather than wait it
+   * out — the live check (`ai-check --live`) is the one. Default: retried
+   * (`RETRY_DELAYS_MS`).
+   */
+  retry?: boolean;
 }
 
 export interface TaskResult {
@@ -72,8 +79,45 @@ export interface TaskResult {
   provider: string;
   model: string;
   stopReason: string | null;
+  /**
+   * The answer stopped at `maxTokens`, not where the model meant to stop.
+   * The text is still there; whether half an answer is worth showing is the
+   * caller's call — a chat reply often is, a JSON evaluation never is.
+   */
+  truncated: boolean;
   /** The tools the model asked for. Empty when it answered in text. */
   toolCalls: ToolCall[];
+}
+
+// ── Trying again when the provider is busy ──────────────────────────────────
+//
+// `providerRefused` is a 429 or an overload (529/502/503/504) — the one failure
+// that usually clears within seconds. The free Gemini tier answered it several
+// times in a row in the field (2026-11), and every one reached a customer as
+// "try again in a few minutes". So: two more attempts, after these pauses —
+// and ONLY inside the task's own `timeoutMs`. That budget is what keeps a call
+// under a host's request limit (Cloudflare cuts at 100 s); a retry that ran
+// past it would trade a clear error for a dead request.
+export const RETRY_DELAYS_MS = [1_000, 3_000] as const;
+/** A retry needs at least this much of the budget left to be worth starting. */
+const MIN_ATTEMPT_MS = 5_000;
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** May this failure be retried, and is there time left for it? */
+function retryDelay(error: unknown, attempt: number, deadline: number): number | null {
+  if (!(error instanceof ProviderError) || error.code !== "providerRefused") return null;
+  const delay = RETRY_DELAYS_MS[attempt];
+  if (delay === undefined) return null;
+  return Date.now() + delay + MIN_ATTEMPT_MS <= deadline ? delay : null;
+}
+
+function warnTruncated(task: TaskId, provider: string, maxTokens: number): void {
+  console.warn(
+    `[ai] task "${task}" (${provider}) stopped at maxTokens=${maxTokens} — the answer is cut off. ` +
+      "On a reasoning model the thinking counts against it: raise maxTokens or lower the effort " +
+      "for this task in config/ai-models.json (docs/ai-providers.md → Long or reasoning tasks).",
+  );
 }
 
 function buildRequest(task: TaskId, input: TaskInput) {
@@ -112,7 +156,7 @@ function finish(record: UsageRecord): void {
  */
 export async function runTask(task: TaskId, input: TaskInput): Promise<TaskResult> {
   const { binding, request } = buildRequest(task, input);
-  const started = Date.now();
+  const deadline = Date.now() + request.timeoutMs;
 
   const base = {
     task,
@@ -121,33 +165,51 @@ export async function runTask(task: TaskId, input: TaskInput): Promise<TaskResul
     memberId: input.memberId ?? null,
   };
 
-  try {
-    const { adapter, key } = adapterFor(binding.provider);
-    const result = await adapter.complete(request, key);
+  // One row per ATTEMPT: a refusal that a retry then covered is still what the
+  // Operator needs to see when a provider keeps being busy.
+  for (let attempt = 0; ; attempt++) {
+    const started = Date.now();
+    try {
+      const { adapter, key } = adapterFor(binding.provider);
+      const result = await adapter.complete(
+        { ...request, timeoutMs: Math.max(1, deadline - started) },
+        key,
+      );
 
-    finish({
-      ...base,
-      usage: result.usage,
-      outcome: "ok",
-      latencyMs: Date.now() - started,
-    });
+      finish({
+        ...base,
+        usage: result.usage,
+        outcome: "ok",
+        latencyMs: Date.now() - started,
+      });
 
-    return {
-      text: result.text,
-      usage: result.usage,
-      provider: binding.provider,
-      model: binding.model,
-      stopReason: result.stopReason,
-      toolCalls: result.toolCalls,
-    };
-  } catch (error) {
-    finish({
-      ...base,
-      usage: null,
-      outcome: outcomeOf(error),
-      latencyMs: Date.now() - started,
-    });
-    throw error;
+      const truncated = isTruncated(result.stopReason);
+      if (truncated) warnTruncated(task, binding.provider, request.maxTokens);
+
+      return {
+        text: result.text,
+        usage: result.usage,
+        provider: binding.provider,
+        model: binding.model,
+        stopReason: result.stopReason,
+        truncated,
+        toolCalls: result.toolCalls,
+      };
+    } catch (error) {
+      finish({
+        ...base,
+        usage: null,
+        outcome: outcomeOf(error),
+        latencyMs: Date.now() - started,
+      });
+      const delay = input.retry === false ? null : retryDelay(error, attempt, deadline);
+      if (delay === null) throw error;
+      console.warn(
+        `[ai] task "${task}": ${binding.provider} is busy (providerRefused) — ` +
+          `trying again in ${delay} ms (attempt ${attempt + 2} of ${RETRY_DELAYS_MS.length + 1})`,
+      );
+      await sleep(delay);
+    }
   }
 }
 
@@ -186,10 +248,39 @@ export async function* streamTask(
 
   try {
     const { adapter, key } = adapterFor(binding.provider);
+    const deadline = started + request.timeoutMs;
 
-    for await (const event of adapter.stream(request, key)) {
-      if (event.type === "done") usage = event.usage;
-      yield event;
+    // A stream is retried only while NOTHING has gone out yet: once a token has
+    // reached the reader, starting over would show them the answer twice. The
+    // refused attempts are not recorded on their own — the one row of this
+    // stream carries the outcome that counted, and the log line says it waited.
+    for (let attempt = 0; ; attempt++) {
+      let yielded = false;
+      try {
+        const events = adapter.stream(
+          { ...request, timeoutMs: Math.max(1, deadline - Date.now()) },
+          key,
+        );
+        for await (const event of events) {
+          if (event.type === "done") {
+            usage = event.usage;
+            if (isTruncated(event.stopReason)) {
+              warnTruncated(task, binding.provider, request.maxTokens);
+            }
+          }
+          yielded = true;
+          yield event;
+        }
+        break;
+      } catch (error) {
+        const delay = yielded || input.retry === false ? null : retryDelay(error, attempt, deadline);
+        if (delay === null) throw error;
+        console.warn(
+          `[ai] task "${task}": ${binding.provider} is busy (providerRefused) — ` +
+            `trying again in ${delay} ms (attempt ${attempt + 2} of ${RETRY_DELAYS_MS.length + 1})`,
+        );
+        await sleep(delay);
+      }
     }
   } catch (error) {
     outcome = outcomeOf(error);

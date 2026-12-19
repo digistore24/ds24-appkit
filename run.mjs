@@ -521,6 +521,18 @@ const TASKS = {
     needs: ["env", "node_modules"],
     run: (args) => script("scripts/ds24/ipn-verify.mjs", args),
   },
+  "ds24-ipn-secrets": {
+    group: "Digistore24",
+    help: "After ds24-sync --env prod: put the IPN secrets at the host (Railway, Fly) and prove the live app accepts them (--env prod --apply | --check)",
+    needs: ["env", "node_modules"],
+    run: (args) => script("scripts/ds24/ipn-secrets.mjs", args),
+  },
+  "ds24-ipn-simulate": {
+    group: "Digistore24",
+    help: "DEV only: a signed test purchase straight to the local app, no tunnel (--product KEY; --refund --order SIM…)",
+    needs: ["env", "node_modules"],
+    run: (args) => script("scripts/ds24/ipn-simulate.mjs", args),
+  },
   "ds24-purchase": {
     group: "Digistore24",
     help: "What Digistore24 says about one order — status, product, links (--order ABC123)",

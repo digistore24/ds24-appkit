@@ -137,10 +137,15 @@ one, and only **after the app is deployed and answers**: registering the IPN nee
 5. `node run.mjs ds24-testpay --recreate` — rotate the test-purchase key. It is
    account-level, so an old copy on a live checkout URL unlocks free purchases.
 6. **Get the IPN secrets to the host.** Step 2 wrote `…_PROD` reference copies of
-   the passphrase and the domain id into the local `.env`; store both at the host
-   under the **unsuffixed** names and redeploy. **Until then the live app rejects
-   every IPN signature** and a paid purchase unlocks nothing
-   ([`docs/DEPLOY.md`](../../../docs/DEPLOY.md)).
+   the passphrase and the domain id into the local `.env`; the host needs them
+   under the **unsuffixed** names, with `DIGISTORE_API_KEY`. **Until then the live
+   app rejects every IPN signature** and a paid purchase unlocks nothing.
+   `node run.mjs ds24-ipn-secrets --env prod` — read the target it names out to
+   the user and get their yes that it IS the live app (the prod passphrase in
+   another service breaks that one), then `--apply`: it writes them on Railway or
+   Fly and waits until the live app accepts a signed connection test. Elsewhere
+   it names the lines to set by hand; then `--check`
+   ([`docs/DEPLOY.md`](../../../docs/DEPLOY.md) → *Connecting Digistore24*).
 
 ## 5. Smoke test (live)
 

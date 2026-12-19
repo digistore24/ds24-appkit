@@ -86,7 +86,11 @@ the shipped placeholder — which `legal-check` in the pre-flight already refuse
 
 ## Domain reputation
 
-Verify the domain in **Google Search Console** now, then read the current verdict
+Verify the domain in **Google Search Console** now and submit
+`https://YOUR-DOMAIN/sitemap.xml` there — `curl` it first: in PROD it lists the
+salespage, `/plans` and the legal pages; an EMPTY list means `APP_ENV` or
+`APP_URL` at the host is not production (`docs/salespage.md` → *Search
+engines*). Then read the current verdict
 once at `transparencyreport.google.com/safe-browsing/search?url=YOUR-DOMAIN`. If it
 ever flags, the recovery path is
 [`docs/troubleshooting.md`](../../../../docs/troubleshooting.md) → *Chrome calls the

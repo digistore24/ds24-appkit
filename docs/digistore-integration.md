@@ -201,6 +201,32 @@ not know is recorded and **grants nothing** (`resolveProduct()` in
 `lib/digistore/payment-event.ts` returns `null`), so foreign purchases are
 ignored, not mis-granted. What `all` costs is the separation.
 
+#### Testing a purchase without a tunnel — `ds24-ipn-simulate`
+
+```bash
+node run.mjs ds24-ipn-simulate --product basic             # as the owner account
+node run.mjs ds24-ipn-simulate --product basic --email a@b.de
+node run.mjs ds24-ipn-simulate --refund --order SIM1A2B3C4D
+```
+
+It takes the **captured** live `on_payment` from `lib/digistore/ipn-vectors.json`
+— never a message assembled from what we believe Digistore24 sends — sets this
+run's order id, the offering's DEV product id and the buyer's address, signs it
+with `DIGISTORE_IPN_PASSPHRASE` and posts it to `127.0.0.1` (nowhere else). Then
+it reads the order and the grant back and says, in one line, whether access was
+given. A refund is the same message with `on_refund` and no `custom`, the way a
+refund really arrives.
+
+- **DEV only**, and the passphrase and a DEV product id must exist — both come
+  from the first `node run.mjs ds24-sync`. Each refusal says which.
+- **Attribution is by address**, as for a signed-out buyer: an account with
+  that address gets access at once; no account means the order waits for that
+  address's first sign-in.
+- **What it proves:** signature check, product resolution, attribution, grant
+  and refund — the half that is the app's. **What it cannot prove:** that
+  Digistore24's order form, IPN connection and passphrase agree with this app.
+  One real test purchase (`setup-digistore` §5) is still the go-live proof.
+
 #### "The purchase worked but nothing happened" — ask Digistore24
 
 ```bash

@@ -49,7 +49,7 @@ four, until you decide to.
 |---|---|---|
 | **Anthropic** | `ANTHROPIC_API_KEY` | Explicit prompt caching, which is what makes the assistant's whole-handbook approach affordable. |
 | **OpenAI** | `OPENAI_API_KEY` | The account most people already have. Automatic prefix caching. |
-| **Gemini** | `GEMINI_API_KEY` | Generous free tier while you are still finding out whether your idea works. Implicit caching, up to 90% off a shared prefix. |
+| **Gemini** | `GEMINI_API_KEY` | Generous free tier while you are still finding out whether your idea works — ⚠️ not for live customers: it answers "overloaded" often enough that a paid key belongs in PROD. Implicit caching, up to 90% off a shared prefix. |
 | **Mistral** | `MISTRAL_API_KEY` | European provider — the answer when a customer or a procurement rule asks where the data goes. |
 | **OpenRouter** | `OPENROUTER_API_KEY` | One key, many models, and it reports the exact cost of each call. The answer if you want failover or to compare models without five accounts. |
 
@@ -755,6 +755,36 @@ and prices it — before you commit to it.
 
 ---
 
+## Long or reasoning tasks — when the answer arrives cut off
+
+**`maxTokens` is a ceiling on everything the model produces, and on a reasoning
+model that includes its THINKING.** Measured in the field (2026-11): an
+evaluation at default effort spent 4,000–7,000 tokens thinking, hit the
+ceiling, and arrived cut off — twice, live, each call recorded `ok`.
+
+What the layer does about it: every company's "stopped at the ceiling"
+(`max_tokens`, `length`, `MAX_TOKENS`) becomes `truncated: true` on the result
+of `runTask`, and a warning line in the log naming the task and its
+`maxTokens`. **The text is still returned** — half a chat answer may be worth
+showing, half a JSON evaluation never is, and only the caller knows which.
+
+What you do about it, per task in `config/ai-models.json`:
+
+1. **Give it its own task** rather than stretching `chat` — a long evaluation
+   and a quick reply want different ceilings and different time limits.
+2. **Lower the effort** for that task, in the provider's own word
+   (`providerOptions`): `{"thinking": {"type": "disabled"}}` or a small
+   `budget_tokens` for Anthropic, `{"reasoning_effort": "low"}` for OpenAI,
+   `{"generationConfig": {"thinkingConfig": {"thinkingBudget": 1024}}}` for
+   Gemini. Options are allowed on a task bound to a NAMED provider, not on one
+   left at `"auto"` (`lib/ai/tasks.test.ts` says why).
+3. **Raise `maxTokens`** to what the answer plus the thinking needs.
+4. **Mind the clock.** A host or proxy cuts a request off on its own —
+   Cloudflare at 100 s. Keep the task's `timeoutMs` under it; a long answer
+   that must be complete belongs in a background job, not in a request.
+5. **Treat `truncated` as a failure where a partial answer is useless** —
+   check it before parsing, and do not charge for it (`check → work → charge`).
+
 ## When something fails
 
 Every failure is a typed outcome, translated in both languages, recorded on the
@@ -764,7 +794,7 @@ row:
 |---|---|
 | `noCredential` | The key for that provider is missing or rejected. `ai-check` names it. |
 | `unknownModel` | The model id is wrong, or that provider does not serve it. |
-| `providerRefused` | Rate limit or overload at the provider. Try again shortly. |
+| `providerRefused` | Rate limit or overload at the provider. `runTask` already tried again twice — after 1 s and 3 s, and only inside the task's `timeoutMs` — so a member who sees it met a provider that stayed busy. Each attempt is its own row; many of them in a row is the sign to move the task to a paid key or another provider. A stream is retried only before its first token. |
 | `providerUnreachable` | Network, or the request timed out. |
 | `requestTooLarge` | The prompt is bigger than the model takes. |
 | `providerFailed` | Anything else. The detail is in `node run.mjs logs`. |

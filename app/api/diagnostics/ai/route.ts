@@ -135,6 +135,9 @@ export async function POST(request: Request): Promise<Response> {
       // Nobody's call. The row records no member, and nothing about anybody is
       // sent to the provider.
       memberId: null,
+      // One honest probe: a busy provider is the answer this check exists to
+      // give, and a retry would both hide it and spend up to three calls.
+      retry: false,
     });
 
     return Response.json({

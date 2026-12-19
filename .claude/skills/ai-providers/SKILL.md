@@ -53,7 +53,7 @@ Then, only if they have no preference, offer the short version:
 |---|---|
 | **Anthropic** | Best prompt caching, which is what makes the assistant cheap to run. |
 | **OpenAI** | You already have an account. Most people do. |
-| **Gemini** | You are still finding out whether the idea works and want a free tier. |
+| **Gemini** | You are still finding out whether the idea works and want a free tier — say that it is for trying, and that live customers need a paid key (the free tier is often "overloaded"). |
 | **Mistral** | A customer or a rule requires a European provider. |
 | **OpenRouter** | You want to try several models without five accounts, or you want the exact cost of every call. |
 
@@ -97,6 +97,12 @@ a request carrying a field a provider does not know comes back as an error — o
 the customer's first message. Replace them with the new provider's equivalent,
 or delete them. `ai-check` names any that are left, so run it and believe it
 rather than guessing which are portable.
+
+**A task whose answer must arrive WHOLE — an evaluation, a JSON, a report —
+gets a binding of its own**, with a lower reasoning effort and a `maxTokens`
+that fits the thinking too; on a reasoning model the thinking counts against
+the ceiling, and a cut-off answer comes back as `truncated: true`:
+[`docs/ai-providers.md`](../../../docs/ai-providers.md) → *Long or reasoning tasks*.
 
 **You will not know their provider's current model names.** Say so rather than
 guessing:

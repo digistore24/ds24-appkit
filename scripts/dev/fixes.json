@@ -92,6 +92,18 @@
         "note": "ask first — it changes the user's own program setup and downloads Chromium (~150 MB); the tools appear in the next session"
       }
     },
+    "npm": {
+      "linux": {
+        "note": "Node.js is here (it runs this check), so npm is installed but this terminal does not see it: close the terminal AND the AI program, open both again, and run doctor once more. Only if npm is still missing, install Node again from https://nodejs.org"
+      },
+      "darwin": {
+        "note": "Node.js is here (it runs this check), so npm is installed but this terminal does not see it: close the terminal AND the AI program, open both again, and run doctor once more. Only if npm is still missing, install Node again from https://nodejs.org"
+      },
+      "win32": {
+        "note": "Node.js is here (it runs this check), so npm is installed but this terminal does not see it — usually because Node was installed while it was open: close Git Bash AND the AI program, open both again, and run doctor once more. Only if npm is still missing, install Node again (winget install OpenJS.NodeJS)"
+      }
+    },
+
     "shell": {
       "linux": { "note": "nothing to do — any shell works here" },
       "darwin": { "note": "nothing to do — any shell works here" },

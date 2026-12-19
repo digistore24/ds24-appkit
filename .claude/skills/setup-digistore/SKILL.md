@@ -229,6 +229,14 @@ cookie once instead
 ([`docs/digistore-createbuyurl.md`](../../../docs/digistore-createbuyurl.md) →
 *Test payments in DEV*).
 
+**Our half without a browser, a tunnel or a login:** `node run.mjs
+ds24-ipn-simulate --product <key>` signs a captured Digistore24 payment and posts
+it to the app on this machine, then says whether access was granted;
+`--refund --order SIM…` ends it again. DEV only. Offer it FIRST when the test
+payment will not show or `cloudflared` is missing — and say what it does not
+prove: that Digistore24's side (order form, IPN connection, passphrase there)
+agrees. One real test purchase still proves that, before go-live.
+
 ⚠️ **If the checkout nevertheless says the product is not approved, do not
 conclude that approval is the answer — look first.** Open the link and check the
 address bar for the parameter, then read `node run.mjs logs` for a line

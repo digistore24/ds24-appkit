@@ -364,6 +364,24 @@ export function codeForStatus(status: number): ProviderErrorCode {
   return "providerFailed";
 }
 
+// ── An answer cut off at the ceiling ──────────────────────────────────────
+
+/**
+ * The stop reasons that mean "the model ran into `maxTokens`", per company:
+ * Anthropic `max_tokens`, OpenAI/OpenRouter `length`, Mistral `length` or
+ * `model_length`, Gemini `MAX_TOKENS`.
+ *
+ * ⚠️ On a reasoning model the THINKING counts against that ceiling. A task at
+ * default effort spent 4,000–7,000 tokens thinking and its evaluation arrived
+ * cut off, twice, live — while every call was recorded `ok` (field report
+ * 2026-11). That is why `run.ts` says so out loud.
+ */
+const TRUNCATION_STOP_REASONS = new Set(["max_tokens", "length", "model_length", "MAX_TOKENS"]);
+
+export function isTruncated(stopReason: string | null | undefined): boolean {
+  return typeof stopReason === "string" && TRUNCATION_STOP_REASONS.has(stopReason);
+}
+
 // ── The keys in `providerOptions` that are ours ─────────────────────────────
 
 /**

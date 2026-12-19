@@ -630,9 +630,16 @@ ask the provider for its CA certificate, put the file into the deploy, and set
    interface. (Running the sync **on** the host works too — there `APP_ENV` is
    `production`, so a plain `node run.mjs ds24-sync` targets prod and writes
    the unsuffixed keys.)
-3. Copy the values into the host's secrets — **unsuffixed**, that is what the
+3. Put the values into the host's secrets — **unsuffixed**, that is what the
    app reads: `DIGISTORE_API_KEY`, `DIGISTORE_IPN_PASSPHRASE` (= the `_PROD`
    value), `DIGISTORE_IPN_DOMAIN_ID` (= the `_PROD` value). Redeploy.
+   **On Railway or Fly one command does it and checks it:**
+   `node run.mjs ds24-ipn-secrets --env prod` shows the target (project and
+   service, or the Fly app) and the keys — never a value; `--apply` writes them
+   (the host redeploys by itself) and then waits until the live app accepts a
+   connection test signed with the local `_PROD` passphrase. On any other host
+   it names the three lines to set by hand; `--check` afterwards gives the same
+   verdict: accepted, **no passphrase at the host**, or **a different one**.
 4. Trigger "test connection" in Digistore24 → the IPN must answer `200`.
 
 ## Scheduled cleanup
