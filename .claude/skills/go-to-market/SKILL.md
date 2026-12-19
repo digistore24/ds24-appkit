@@ -27,9 +27,11 @@ something finished.
 Ask about the existing reach and pick **1–2 channels** (not all of them at once):
 - **Own list / community** — the fastest way, if it exists.
 - **Social (organic)** — short-form video/posts; good for building reach.
-- **Digistore affiliates** — partners sell for a commission. `createBuyUrl`
-  supports affiliate commissions; a marketplace listing brings reach without an
-  audience of your own. For many Digistore vendors the most important lever.
+- **Digistore affiliates** — partners sell for a commission; a marketplace
+  listing brings reach without an audience of your own. For many Digistore
+  vendors the most important lever. The commission goes into the registry (a
+  product the sync creates without it pays partners 0 %), and `/partner` appears
+  by itself: [`docs/digistore-affiliates.md`](../../../docs/digistore-affiliates.md).
 - **Content/SEO** — medium-term, if search intent exists.
 - **Paid ads** — only with a budget and a clean funnel; not for the very first start.
 

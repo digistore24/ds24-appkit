@@ -99,6 +99,7 @@ import { classifyTargets } from "./_match.mjs";
 import { isKnownLanguage } from "./_resellers.mjs";
 import { publicUrlFor } from "./_public-url.mjs";
 import { DIGISTORE_REDIR_URL } from "../../lib/digistore/config.mjs";
+import { affiliateFields, affiliateProblems, salesPageUrlFor } from "../../lib/digistore/affiliate.mjs";
 import { connect } from "../users/_db.mjs";
 import { isLocalDatabaseUrl } from "../lib/media-env.mjs";
 import {
@@ -147,6 +148,15 @@ if (!thankyouTarget) {
   if (resolved.url) thankyouTarget = `${resolved.url}/optin/[ORDER_ID]`;
 }
 const appUrl = publicUrlFor(thankyouTarget);
+
+// Where a partner's promolink leads: the app's own home page, its salespage.
+// Sent only for offerings with an `affiliate` block, and only where the
+// environment has a public https address — a DEV product's promolink keeps
+// leading to the order form (lib/digistore/affiliate.mjs).
+const salesPageUrl = (() => {
+  const resolved = appUrlForEnv(env);
+  return resolved.error ? null : salesPageUrlFor(resolved.url);
+})();
 
 // data[...] for create/update from a registry definition (without a price —
 // that is on the payment plans, see _plans.mjs).
@@ -343,7 +353,12 @@ if (contradicting.length > 0) {
 // produces most easily — is TRUTHY, so the entry would count as on sale and
 // the product would be created at Digistore24. Same refusal the app makes
 // when it loads the registry (lib/digistore/products.ts).
-const sellProblems = sellFieldProblems(config);
+const sellProblems = [
+  ...sellFieldProblems(config),
+  // A malformed partner block would be sent as it stands — refused here,
+  // before anything is created (lib/digistore/affiliate.mjs).
+  ...affiliateProblems(Object.entries(config.products ?? {}).map(([key, def]) => ({ key, affiliate: def?.affiliate }))),
+];
 if (sellProblems.length > 0) {
   console.error(
     `config/digistore-products.json:\n` +
@@ -599,6 +614,9 @@ if (!groupId && !apply) {
 
 let warnings = 0;
 const seenKeys = new Set();
+// Offerings whose `affiliate.autoAccept` this run could not send — the
+// product already existed, and only createProduct takes the field.
+const affiliateAutoAcceptUnsent = new Set();
 for (const target of rows) {
   const { key, def, language, label, existingId } = target;
   // Once per offering, not once per language: the price, the interval and the
@@ -608,12 +626,21 @@ for (const target of rows) {
     seenKeys.add(key);
   }
 
-  const data = productData(
-    key,
-    def,
-    language,
-    existingId ? (byId.get(String(existingId)) ?? null) : null,
-  );
+  const data = {
+    ...productData(
+      key,
+      def,
+      language,
+      existingId ? (byId.get(String(existingId)) ?? null) : null,
+    ),
+    // The partner programme: the commission on create AND update (the
+    // registry authors it, like the price), auto-accept on create only —
+    // updateProduct has no such field.
+    ...affiliateFields(def, { creating: !existingId, salesPageUrl }),
+  };
+  if (def.affiliate && existingId && typeof def.affiliate.autoAccept === "boolean") {
+    affiliateAutoAcceptUnsent.add(key);
+  }
 
   // The ways to pay of this product, applied right after the product itself.
   // Together, not in a second pass: a product that exists without its plans
@@ -676,6 +703,21 @@ for (const target of rows) {
 // What the order form will show that the registry has not decided — notes,
 // not warnings: nothing is wrong, and the backoffice is a way out as well.
 for (const note of orderFormNotes(config.products)) console.log(`\nℹ ${note}`);
+
+// The partner programme, said where it is decided — notes, not warnings.
+if (affiliateAutoAcceptUnsent.size > 0) {
+  console.log(
+    `\nℹ affiliate.autoAccept is not sent for products that already exist (${[...affiliateAutoAcceptUnsent].join(", ")}) — ` +
+      "Digistore24 takes it on createProduct only. Set it in the backoffice: Affiliates & partners → Quick setup.",
+  );
+}
+const withAffiliate = rows.filter((r) => r.def.affiliate).map((r) => r.key);
+if (withAffiliate.length > 0 && !salesPageUrl) {
+  console.log(
+    `\nℹ No sales page sent for ${[...new Set(withAffiliate)].join(", ")}: this environment has no public https address, ` +
+      "so a promolink of these products leads to the order form. On staging/prod the sync sends the app's home page.",
+  );
+}
 
 // --- --prune: the products that are ours and are no longer wanted ----------
 //

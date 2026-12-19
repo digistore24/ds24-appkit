@@ -44,6 +44,7 @@
     "brokenIntro": "Tant que c'est le cas, le cours répond « introuvable » à tout le monde. Voici ce que dit config/course.json :",
     "emptyTitle": "Il n'y a pas encore de cours ici",
     "emptyBody": "Les blocs et les leçons se trouvent dans content/course/*.json et arrivent dans cet environnement avec `node run.mjs content-apply`. Les lignes ne voyagent pas avec le déploiement.",
+    "overviewEyebrow": "Ton cours",
     "progressTitle": "Ta progression",
     "progressCount": "{done} sur {total} leçons",
     "nextStep": "La suite : <lesson>{title}</lesson>",

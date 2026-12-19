@@ -947,5 +947,25 @@
     "state_finding": "Problem",
     "state_unchecked": "nicht geprüft",
     "liveHint": "Einzelheiten zur Live-App: <code>node run.mjs health --url https://…</code>"
+  },
+  "partner": {
+    "title": "Partnerprogramm",
+    "subtitle": "Empfiehl unsere Produkte und verdiene an jedem Verkauf, den du vermittelst, eine Provision. Bezahlung und Provision laufen über Digistore24.",
+    "productsTitle": "Was du bewerben kannst",
+    "commission": "{percent} % Provision",
+    "autoAcceptYes": "Du kannst sofort loslegen — deine Partnerschaft wird automatisch freigegeben.",
+    "autoAcceptNo": "Wir geben jede Partnerschaft selbst frei, meist innerhalb weniger Tage.",
+    "promolinkLabel": "Dein Promolink — setze statt des Platzhalters deine eigene Digistore24-ID ein:",
+    "promolinkPlaceholder": "DEINE-DIGISTORE24-ID",
+    "commissionBasis": "Die Provision ist ein Anteil am Nettobetrag, den Digistore24 für einen Verkauf auszahlt, also nach Umsatzsteuer und Gebühr. Digistore24 ordnet den Verkauf über deinen Promolink dir zu und zahlt dir die Provision direkt aus.",
+    "joinTitle": "So wirst du Partner",
+    "joinWithInvitation": "Melde dich über unseren Einladungslink bei Digistore24 an — mit einem bestehenden Konto meldest du dich einfach an. Deine Promolinks findest du danach dort.",
+    "joinViaMarketplace": "Du findest unsere Produkte auf dem Digistore24-Marktplatz und forderst dort deinen Promolink an. Dafür brauchst du ein kostenloses Digistore24-Konto.",
+    "joinButton": "Partner werden",
+    "materialsButton": "Werbemittel",
+    "contactTitle": "Fragen?",
+    "contactImpressum": "Schreib uns — unsere Kontaktdaten stehen im <link>Impressum</link>.",
+    "contactFallback": "Schreib uns über die Kontaktdaten auf dieser Website.",
+    "footerLink": "Partnerprogramm"
   }
 }

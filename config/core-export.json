@@ -4,6 +4,7 @@
     "config/digistore-products.json",
     "i18n/config.ts",
     "lib/billing-mode.ts",
+    "lib/digistore/affiliate.mjs",
     "lib/digistore/config.mjs",
     "lib/digistore/next-payment.ts",
     "lib/digistore/plan-sections.ts",

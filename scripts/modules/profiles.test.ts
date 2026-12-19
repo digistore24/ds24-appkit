@@ -712,7 +712,9 @@ describe("the account slot with more than one card in it", () => {
   for (const ids of PROFILES) {
     it(`${label(ids)} lists exactly its own fillers, in install order`, () => {
       const registry = expectedGenerated(ROOT, ids).get("lib/modules/slot-registry.ts")!;
-      const listed = [...registry.matchAll(/module: "([^"]+)"/g)].map((m) => m[1]);
+      // Only the `account` entries: since 2026-12 a module may fill `overview`
+      // too (courses does), and that card is not a second card in THIS slot.
+      const listed = [...registry.matchAll(/module: "([^"]+)", slot: "account"/g)].map((m) => m[1]);
       expect(listed).toEqual(fillers(ids));
     });
   }
@@ -725,7 +727,9 @@ describe("the account slot with more than one card in it", () => {
     // message-spread bug, one layer down.
     const registry = expectedGenerated(ROOT, ALL).get("lib/modules/slot-registry.ts")!;
     const aliases = [...registry.matchAll(/^import (\w+) from/gm)].map((m) => m[1]);
-    expect(aliases.length).toBe(fillers(ALL).length);
+    // One import per filled slot, across every slot name.
+    const filled = load(ALL).reduce((n, record) => n + Object.keys(record.manifest.slots ?? {}).length, 0);
+    expect(aliases.length).toBe(filled);
     expect(new Set(aliases).size, `duplicate alias: ${aliases.join(", ")}`).toBe(aliases.length);
   });
 });

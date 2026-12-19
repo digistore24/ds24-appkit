@@ -31,8 +31,10 @@ function code(relative: string): string {
 describe("the plans page offers only what is on sale", () => {
   const source = code("../../app/plans/page.tsx");
 
-  it("builds its sections from sellableProducts()", () => {
-    expect(source).toContain("sellableProducts()");
+  it("builds its sections from listedProducts() — on sale, and not upsell-only", () => {
+    // listedProducts() is sellableProducts() minus `upsellOnly`; that it IS a
+    // subset is lib/digistore/products.test.ts → upsellOnly.
+    expect(source).toContain("planSections(listedProducts())");
   });
 
   it("never reaches for the full list", () => {
@@ -58,6 +60,14 @@ describe("the checkout action refuses a parked offering", () => {
     const thrown = source.indexOf("throw", refused);
     expect(thrown).toBeGreaterThan(refused);
     expect(thrown - refused).toBeLessThan(120);
+  });
+
+  it("throws on an upsell-only offering too — Digistore24 would refuse that checkout", () => {
+    const refused = source.indexOf("if (def.upsellOnly === true)");
+    expect(refused).toBeGreaterThan(-1);
+    const thrown = source.indexOf("throw", refused);
+    expect(thrown - refused).toBeLessThan(80);
+    expect(refused).toBeLessThan(source.indexOf("checkoutLinkFor("));
   });
 
   it("does so between getProduct and the checkout link", () => {

@@ -45,6 +45,9 @@
   "migrations": "drizzle",
   "migrationsTable": "__drizzle_migrations_courses",
   "nav": "nav.ts",
+  "slots": {
+    "overview": "components/overview-card.tsx"
+  },
   "features": [
     "courses",
     "coursesAdmin"

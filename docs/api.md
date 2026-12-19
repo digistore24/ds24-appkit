@@ -5,7 +5,9 @@
 This app can expose a REST surface under `/api/v1`: your **own** programs —
 typically a mobile app, see [`docs/mobile.md`](mobile.md) — sign in, get a
 key, and then read and write on a member's behalf, with exactly the rights
-that key carries.
+that key carries. The other common client is an app you **already
+have**, which lets this one do the billing and asks `/api/v1/entitlements`
+whether a user holds a plan: [`docs/integrate-existing.md`](integrate-existing.md).
 
 It is a **module** (`modules/api/`), so a fresh app does not have it at all —
 and once installed it still ships **switched off**. Installing it is a

@@ -50,6 +50,7 @@
 // is the vendor's own copy — see CLAUDE.md → Languages), and the same
 // text is sent to every one of the language products.
 // ============================================================================
+import { affiliateProblems } from "./affiliate.mjs";
 import productsFile from "@/config/digistore-products.json";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 
@@ -214,6 +215,34 @@ export interface ProductDef {
    * deactivate).
    */
   sell?: boolean;
+  /**
+   * Sold ONLY as an upsell — offered after another purchase, on the upsell
+   * page of Digistore24's upsell flow, never on its own. **Absent means no.**
+   *
+   * Such an entry is synced like any other (it needs a Digistore24 product and
+   * its payment plan) and grants like any other — the upsell is its own order
+   * with its own `order_id` and its own `on_payment`. What it does NOT get is a
+   * card on `/plans` or a checkout of ours: Digistore24 refuses a direct sale
+   * of a product whose sales limit says "only as an upsell", so a button would
+   * lead to a refusal. The sales limit itself is set in the Digistore24
+   * backoffice, by hand — the API has no field for it
+   * (`docs/digistore-upsells.md`).
+   */
+  upsellOnly?: boolean;
+  /**
+   * The PARTNER PROGRAMME of this offering — what an affiliate earns for a
+   * sale they brought, and whether they may start at once. Absent means the
+   * sync sends nothing and the backoffice decides (on a product the sync
+   * CREATES that is 0 %: Digistore24's default).
+   *
+   *   "affiliate": { "commissionPercent": 30, "autoAccept": true }
+   *
+   * The percentage is of what remains after VAT and Digistore24's fee, so no
+   * page turns it into an amount. `autoAccept` can only be set when the
+   * product is created. Shared with the sync: `lib/digistore/affiliate.mjs`;
+   * the whole story: `docs/digistore-affiliates.md`.
+   */
+  affiliate?: { commissionPercent: number; autoAccept?: boolean };
   /**
    * THE WAYS TO PAY for this one offering — monthly and yearly are two of
    * these, not two offerings.
@@ -639,6 +668,25 @@ export function sellableProducts(): ProductDef[] {
 }
 
 /**
+ * Can somebody buy this on its own — through `/plans`, a `?needs=` redirect
+ * or our checkout Action? On sale (`isSold`) and not an upsell-only offering
+ * (`ProductDef.upsellOnly`).
+ */
+export function isListed(def: Pick<ProductDef, "sell" | "upsellOnly">): boolean {
+  return isSold(def) && def.upsellOnly !== true;
+}
+
+/**
+ * The offerings `/plans` shows: `sellableProducts()` minus the upsell-only
+ * ones. Kept apart from `sellableProducts()` on purpose — an upsell-only
+ * product IS on sale (the sync creates it, the billing mode counts it), it is
+ * only not sold on its own.
+ */
+export function listedProducts(): ProductDef[] {
+  return sellableProducts().filter(isListed);
+}
+
+/**
  * The registry entries whose `kind` is not one this app knows — as messages,
  * one per offending entry. Pure and takes the list, so the typo case is
  * asserted by tests rather than trusted (the shipped registry is always
@@ -675,6 +723,22 @@ export function sellFieldProblems(
     .map(
       (p) =>
         `"${p.key}": "sell" muss true oder false sein (oder ganz fehlen) — steht auf ${JSON.stringify(p.sell)}`,
+    );
+}
+
+/**
+ * The registry entries whose `upsellOnly` is neither a boolean nor absent —
+ * `"upsellOnly": "true"` would be read as "no" and put a checkout button on
+ * `/plans` that Digistore24 then refuses.
+ */
+export function upsellOnlyFieldProblems(
+  products: ReadonlyArray<{ key: string; upsellOnly?: unknown }>,
+): string[] {
+  return products
+    .filter((p) => p.upsellOnly !== undefined && typeof p.upsellOnly !== "boolean")
+    .map(
+      (p) =>
+        `"${p.key}": "upsellOnly" muss true oder false sein (oder ganz fehlen) — steht auf ${JSON.stringify(p.upsellOnly)}`,
     );
 }
 
@@ -788,6 +852,8 @@ export function paymentOptionProblems(
   const problems = [
     ...unknownKindProblems(allProducts()),
     ...sellFieldProblems(allProducts()),
+    ...upsellOnlyFieldProblems(allProducts()),
+    ...affiliateProblems(allProducts()),
     ...paymentOptionProblems(allProducts()),
   ];
   if (problems.length > 0) {

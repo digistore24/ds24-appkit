@@ -8,7 +8,9 @@ import type { ProductDef } from "@/lib/digistore/products";
 
 const basic = { key: "basic_monthly", name: "Basic (monthly)", sell: true } as unknown as ProductDef;
 const parked = { key: "starter_tokens", name: "Starter Tokens", sell: false } as unknown as ProductDef;
-const lookup = (key: string) => ({ basic_monthly: basic, starter_tokens: parked })[key] ?? null;
+const upsell = { key: "coaching", name: "Coaching", upsellOnly: true } as unknown as ProductDef;
+const lookup = (key: string) =>
+  ({ basic_monthly: basic, starter_tokens: parked, coaching: upsell } as Record<string, ProductDef>)[key] ?? null;
 
 describe("neededProduct — what /plans says about the page the member came from", () => {
   it("names the product a gated page pointed at", () => {
@@ -24,6 +26,10 @@ describe("neededProduct — what /plans says about the page the member came from
     expect(neededProduct("", lookup)).toBeNull();
     expect(neededProduct("no_such_plan", lookup)).toBeNull();
     expect(neededProduct("starter_tokens", lookup)).toBeNull();
+  });
+
+  it("says nothing for an upsell-only product — it cannot be bought on its own", () => {
+    expect(neededProduct("coaching", lookup)).toBeNull();
   });
 
   it("🚨 never hands a sentence through — only a key the registry can answer", () => {

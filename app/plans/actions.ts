@@ -85,6 +85,12 @@ export async function startCheckoutAction(formData: FormData): Promise<void> {
     if (!isSold(def)) {
       throw new Error(`Produkt "${productKey}" wird nicht mehr verkauft.`);
     }
+    // An upsell-only offering is sold by Digistore24's upsell flow, after
+    // another purchase — a checkout of ours would end on their refusal
+    // (ProductDef.upsellOnly).
+    if (def.upsellOnly === true) {
+      throw new Error(`Produkt "${productKey}" gibt es nur als Upsell.`);
+    }
     // 🚨 And a way to pay this offering does not have is refused rather than
     // resolved to another one. Same reasoning as the parked check above: this
     // is an HTTP endpoint, and a tampered `optionKey` that quietly fell back

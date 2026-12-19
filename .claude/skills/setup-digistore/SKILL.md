@@ -269,6 +269,20 @@ that rule, the cache and the language:
 A single product outside the registry, the IPN with a fixed URL, a flag of
 `ds24-connect`: [`references/one-off-setup.md`](references/one-off-setup.md).
 
+**An upsell** — a second offer straight after the first purchase ("add the
+coaching?"): [`docs/digistore-upsells.md`](../../../docs/digistore-upsells.md).
+The access needs no code; the flow, the upsell page and the thank-you page after
+it do, and the test purchase there is what proves them.
+
+**Partners (affiliates)** — other people sell the product for a commission:
+[`docs/digistore-affiliates.md`](../../../docs/digistore-affiliates.md). The rate
+goes into the registry (`"affiliate"`); without it a product the sync creates
+pays partners 0 %.
+
+**The product already exists elsewhere** — this app bills and keeps the access,
+the other app asks over the `api` module:
+[`docs/integrate-existing.md`](../../../docs/integrate-existing.md).
+
 ## Next step
 
 **`billing-modes`** if the app should bill recurring or by usage — subscriptions

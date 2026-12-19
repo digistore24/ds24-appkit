@@ -55,6 +55,8 @@ const PUBLIC: Record<string, string> = {
   "/plans": "a visitor may buy without an account; the purchase attaches on first sign-in",
   "/impressum": "legally required to be reachable without an account",
   "/datenschutz": "legally required to be reachable without an account",
+  "/partner":
+    "the partner programme for would-be affiliates, who have no account here; shows only registry data (commission, promolink prefix) and two configured links, and answers 404 while no product pays a commission",
   "/ds24-connected":
     "the return_url of `node run.mjs ds24-connect`; carries no part of the mechanism and never sees the API key",
   "/optin/[orderId]":

@@ -947,5 +947,25 @@
     "state_finding": "problema",
     "state_unchecked": "sin comprobar",
     "liveHint": "Detalles de la app en producción: <code>node run.mjs health --url https://…</code>"
+  },
+  "partner": {
+    "title": "Programa de afiliados",
+    "subtitle": "Recomienda nuestros productos y gana una comisión por cada venta que generes. El pago y las comisiones se gestionan a través de Digistore24.",
+    "productsTitle": "Qué puedes promocionar",
+    "commission": "{percent} % de comisión",
+    "autoAcceptYes": "Puedes empezar ya — tu colaboración se aprueba automáticamente.",
+    "autoAcceptNo": "Aprobamos cada colaboración nosotros mismos, normalmente en pocos días.",
+    "promolinkLabel": "Tu promolink — sustituye el marcador por tu propio ID de Digistore24:",
+    "promolinkPlaceholder": "TU-ID-DE-DIGISTORE24",
+    "commissionBasis": "La comisión es una parte del importe neto que Digistore24 paga por una venta, después del IVA y de su tarifa. Digistore24 te atribuye la venta a través de tu promolink y te paga directamente.",
+    "joinTitle": "Cómo hacerte afiliado",
+    "joinWithInvitation": "Regístrate en Digistore24 con nuestro enlace de invitación — si ya tienes cuenta, solo inicia sesión. Allí encontrarás después tus promolinks.",
+    "joinViaMarketplace": "Encuentra nuestros productos en el marketplace de Digistore24 y solicita allí tu promolink. Necesitas una cuenta gratuita de Digistore24.",
+    "joinButton": "Hacerme afiliado",
+    "materialsButton": "Material promocional",
+    "contactTitle": "¿Preguntas?",
+    "contactImpressum": "Escríbenos — nuestros datos de contacto están en el <link>aviso legal</link>.",
+    "contactFallback": "Escríbenos a través de los datos de contacto de esta web.",
+    "footerLink": "Programa de afiliados"
   }
 }

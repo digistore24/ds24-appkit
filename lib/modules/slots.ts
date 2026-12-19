@@ -48,7 +48,11 @@ import type { ModuleViewer } from "./types";
  * slots.test.ts` refuses a name with no renderer, which is the half that would
  * otherwise rot.
  */
-export const SLOT_NAMES = ["account"] as const;
+// `overview` is the first thing on `/dashboard`, above the onboarding checklist:
+// a member who bought a module's product (a course) has to find it on the page
+// they land on — on a phone the menu sits behind a button (launch feedback
+// 2026-12, docs/ux.md § 0).
+export const SLOT_NAMES = ["account", "overview"] as const;
 
 export type SlotName = (typeof SLOT_NAMES)[number];
 

@@ -193,8 +193,12 @@ describe("components/page-header.tsx", () => {
   });
 
   it("keeps the two class decisions that have a reason written beside them", () => {
-    // `truncate`: a long title must not push the actions off the row.
-    expect(source).toContain("truncate");
+    // The title WRAPS, never truncates (launch feedback 2026-12: a lesson title
+    // cut off on a phone), and `min-w-0` keeps a long one from pushing the
+    // actions off the row instead.
+    expect(source).not.toMatch(/<h1 className="[^"]*\btruncate\b/);
+    expect(source).toContain("break-words");
+    expect(source).toContain("min-w-0");
     // `max-w-2xl text-pretty`: the comment above them in the file explains why,
     // and the pair has been deleted with the line before.
     expect(source).toContain("max-w-2xl");

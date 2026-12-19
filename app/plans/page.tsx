@@ -5,7 +5,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { Check } from "lucide-react";
 
 import {
-  sellableProducts,
+  listedProducts,
   formatPrice,
   intervalKey,
   paymentOptionsOf,
@@ -302,7 +302,9 @@ export default async function PlansPage({
   // parked entry (`"sell": false`) belongs off it. The rest of the app keeps
   // the full list — somebody who bought a plan that has since been taken off
   // sale still has it (lib/digistore/products.ts → sellableProducts).
-  const sections = planSections(sellableProducts());
+  // And `listedProducts()`, not `sellableProducts()` itself: an upsell-only
+  // offering is on sale but never on its own (ProductDef.upsellOnly).
+  const sections = planSections(listedProducts());
 
   // A signed-in visitor gets buttons instead of links; the URL is then built
   // on click (app/plans/actions.ts). auth() is safe here even though this page

@@ -123,6 +123,14 @@ touches only your computer or the outside world, and whether it can be undone.
 - **Product · plan · Product Key** — a product is what Digistore24 sells; a
   plan is one way to pay for it (monthly, yearly, once); the Product Key is
   the short name inside the app that a purchase unlocks.
+- **Upsell** — a second offer on a page of its own, straight after somebody
+  paid for the first product and before the thank-you page; one click on yes
+  and Digistore24 charges it as a separate order. Set up in Digistore24's
+  *Conversion Cockpit* (`docs/digistore-upsells.md`).
+- **Affiliate · promolink** — a partner who promotes your product with their
+  own link (the promolink) and gets a commission from each sale it brings;
+  Digistore24 attributes the sale and pays them. The page for them is
+  `/partner` (`docs/digistore-affiliates.md`).
 - **Checkout link** — the address a buy button opens. In DEV every one of
   them is a test purchase automatically.
 - **IPN (webhook)** — the message Digistore24 sends your app the moment

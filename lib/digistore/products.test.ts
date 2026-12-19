@@ -16,7 +16,10 @@ import {
   unknownKindProblems,
   sellFieldProblems,
   isSold,
+  isListed,
+  listedProducts,
   sellableProducts,
+  upsellOnlyFieldProblems,
   PRODUCT_KINDS,
   productIdsOf,
   productLanguages,
@@ -556,6 +559,37 @@ describe("sellFieldProblems", () => {
     // The module-load guard throws on a problem here, so this is really an
     // assertion that importing this file at all was legitimate.
     expect(sellFieldProblems(allProducts())).toEqual([]);
+  });
+});
+
+describe("upsellOnly — sold after another purchase, never on its own", () => {
+  it("is listed when absent or false, not when true, never when parked", () => {
+    expect(isListed({})).toBe(true);
+    expect(isListed({ upsellOnly: false })).toBe(true);
+    expect(isListed({ upsellOnly: true })).toBe(false);
+    expect(isListed({ sell: false })).toBe(false);
+    // On sale all the same: the sync creates it and the billing mode counts it.
+    expect(isSold({ upsellOnly: true } as { sell?: boolean })).toBe(true);
+  });
+
+  it("/plans lists a subset of what is on sale", () => {
+    const sold = sellableProducts().map((p) => p.key);
+    for (const p of listedProducts()) expect(sold).toContain(p.key);
+  });
+
+  it.each([0, 1, "true", "false", null, {}])("refuses %o", (upsellOnly) => {
+    expect(upsellOnlyFieldProblems([{ key: "x", upsellOnly }])).toHaveLength(1);
+  });
+
+  it("stays silent for true, false, absent and the shipped registry", () => {
+    expect(
+      upsellOnlyFieldProblems([
+        { key: "a", upsellOnly: true },
+        { key: "b", upsellOnly: false },
+        { key: "c" },
+      ]),
+    ).toEqual([]);
+    expect(upsellOnlyFieldProblems(allProducts())).toEqual([]);
   });
 });
 

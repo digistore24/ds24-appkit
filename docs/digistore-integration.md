@@ -256,7 +256,7 @@ Fields worth knowing before you design anything:
 | `ipn_config_domain_id` | the `domain_id` passed to `ipnSetup` |
 | `custom` | whatever the app sent as `tracking[custom]`, returned on *every* later event for that purchase. Documented as `string(63)`, and the identity pairs already fill most of it. 🚨 **It does not decide what was bought** — see *Who decides which product was bought* below |
 | `api_mode` | `live` or `test`. Test purchases arrive as `test` — whether made with the test-purchase cookie or with the testpay parameter that DEV checkout links append by themselves (`node run.mjs ds24-testpay`). The template deliberately processes `test` events exactly like `live` ones: that identical path is what makes a test purchase prove the chain. An operator who wants test orders segregated in PROD branches on this field — nothing in the template does |
-| `order_id` | stable across all transactions of ONE order → the idempotency key, **and the key everything downstream hangs on**: the grant, the subscription mirror and the auto top-up mandate are all stored under it (columns named `ds24_purchase_id`, for historical reasons). A refund carries the same value as the payment it reverses, which is what lets it close what the payment opened. 🚨 **An upsell or order bump bought in the same checkout is a separate order with its OWN `order_id`** — seen on a customer's real test purchase, 2026-11 (there: the first order's number with a digit appended; do not rely on the shape, only on it being different). So "purchase and upsell share an order id, the upsell overwrites the order row" is not a finding; an agent that reports it as one has applied this row to two orders (field report 2026-11, a rebuild nobody needed) |
+| `order_id` | stable across all transactions of ONE order → the idempotency key, **and the key everything downstream hangs on**: the grant, the subscription mirror and the auto top-up mandate are all stored under it (columns named `ds24_purchase_id`, for historical reasons). A refund carries the same value as the payment it reverses, which is what lets it close what the payment opened. 🚨 **An upsell or order bump bought in the same checkout is a separate order with its OWN `order_id`** — seen on a customer's real test purchase, 2026-11 (there: the first order's number with a digit appended; do not rely on the shape, only on it being different). So "purchase and upsell share an order id, the upsell overwrites the order row" is not a finding; an agent that reports it as one has applied this row to two orders (field report 2026-11, a rebuild nobody needed). Setting an upsell up: [`docs/digistore-upsells.md`](digistore-upsells.md) |
 | ~~`purchase_id`~~ | 🚨 **there is no such IPN field.** It is in no parameter table Digistore24 publishes, and a captured live `on_payment` of 173 parameters does not carry it (`lib/digistore/ipn-vectors.json` → `captured-on-payment`). The name belongs to the **API**, where `getPurchase` documents it as *"the Digistore24 order id"* — the same value, under a different name, in a different place. Reading it out of a payload is what cost every app built from this template its grants: the order was written, the webhook answered 200, and the paying customer got nothing (`lib/digistore/payment-event.ts` carries the post-mortem; `lib/digistore/ipn-fields.test.ts` is what now refuses the whole class) |
 
 ### Who decides which product was bought
@@ -507,6 +507,11 @@ still scoped to include them — so rebills, refunds, chargebacks and missed
 payments all keep arriving. An automatic top-up armed on a parked token package
 also keeps running: the member asked to be charged while it was on offer, and
 taking it off offer is not a reason to stop.
+
+**`"upsellOnly": true` is the other way off `/plans`** — for an offering that is
+on sale, but only after another purchase, in Digistore24's upsell flow: synced,
+granted, never on `/plans` and refused by the checkout Action
+([`docs/digistore-upsells.md`](digistore-upsells.md)).
 
 It is also the gentler answer to a `billingMode` contradiction. Switching an
 app to `"subscriptions"` used to mean DELETING its token packages to get past

@@ -26,7 +26,10 @@ import { appEnv } from "@/lib/env-guard";
  * (`/guide/[slug]`) lists its own entries in `app/sitemap.ts`, from wherever
  * its slugs come from.
  */
-export const INDEXED_PAGES: readonly string[] = ["/", "/plans", "/impressum", "/datenschutz"];
+// `/partner` only while it exists — `app/sitemap.ts` drops it when no product
+// pays partners a commission (lib/digistore/partner.ts), so the sitemap never
+// lists a 404.
+export const INDEXED_PAGES: readonly string[] = ["/", "/plans", "/impressum", "/datenschutz", "/partner"];
 
 /**
  * Public, but nothing a stranger should land on from a search: sign-in, the

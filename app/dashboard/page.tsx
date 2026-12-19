@@ -21,6 +21,7 @@ import {
   toUtcDate,
 } from "@/lib/digistore/next-payment";
 import { FlashToast } from "@/components/flash-toast";
+import { ModuleSlots } from "@/components/module-slots";
 import {
   OnboardingChecklist,
   type OnboardingStepView,
@@ -259,6 +260,22 @@ export default async function DashboardPage({
         absence is the acknowledgement, and it survives a reload, which the
         toast above cannot (it clears its own parameter by design).
       */}
+      {/*
+        What an installed module puts FIRST — the course this member is working
+        through, with the button that continues it. Above the checklist on
+        purpose: the member came for the product, and on a phone the menu that
+        also leads there sits behind a button (launch feedback 2026-12,
+        docs/ux.md § 0). Renders nothing without a module, the shipped state.
+      */}
+      <ModuleSlots
+        name="overview"
+        viewer={{
+          memberId: session.user.id,
+          role: session.user.role,
+          impersonating: Boolean(session.user.impersonation),
+        }}
+      />
+
       <OnboardingChecklist steps={onboardingSteps} className="mb-6" />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

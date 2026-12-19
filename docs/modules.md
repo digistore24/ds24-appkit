@@ -111,6 +111,12 @@ module fills one:
 "slots": { "account": "components/account-card.tsx" }
 ```
 
+Two places exist: **`account`** (on `/dashboard/account`, above "my data" and
+"delete my account") and **`overview`** (FIRST on `/dashboard`, above the
+onboarding checklist — where `courses` puts the course a member holds, with the
+button that continues it; on a phone the menu sits behind a button, and a buyer
+who lands on the overview has to find what they paid for there).
+
 Three rules, and they are what make it safe to hand a module a piece of somebody
 else's page:
 

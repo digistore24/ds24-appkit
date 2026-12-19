@@ -10,11 +10,14 @@
 // with a dot, and `app/route-protection.test.ts` scans pages and handlers only.
 import type { MetadataRoute } from "next";
 
+import { hasPartnerProgramme } from "@/lib/digistore/partner";
 import { buildSitemap } from "@/lib/seo/indexing";
 
 // Read at request time: APP_ENV and APP_URL are the HOST's, not the build's.
 export const dynamic = "force-dynamic";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return buildSitemap();
+  // `/partner` answers 404 while no product pays a commission — not listed then.
+  const partner = hasPartnerProgramme();
+  return buildSitemap().filter((entry) => partner || new URL(entry.url).pathname !== "/partner");
 }

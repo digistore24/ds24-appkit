@@ -947,5 +947,25 @@
     "state_finding": "problem",
     "state_unchecked": "not checked",
     "liveHint": "Details about the live app: <code>node run.mjs health --url https://…</code>"
+  },
+  "partner": {
+    "title": "Partner programme",
+    "subtitle": "Recommend our products and earn a commission on every sale you bring. Payment and commissions run through Digistore24.",
+    "productsTitle": "What you can promote",
+    "commission": "{percent} % commission",
+    "autoAcceptYes": "You can start right away — your partnership is approved automatically.",
+    "autoAcceptNo": "We approve every partnership ourselves, usually within a few days.",
+    "promolinkLabel": "Your promolink — put your own Digistore24 ID in place of the placeholder:",
+    "promolinkPlaceholder": "YOUR-DIGISTORE24-ID",
+    "commissionBasis": "The commission is a share of the net amount Digistore24 pays out for a sale, after VAT and their fee. Digistore24 attributes the sale to you through your promolink and pays you directly.",
+    "joinTitle": "How to become a partner",
+    "joinWithInvitation": "Sign up with Digistore24 through our invitation link — with an existing account you just sign in. Your promolinks are then waiting for you there.",
+    "joinViaMarketplace": "Find our products in the Digistore24 marketplace and request your promolink there. You need a free Digistore24 account.",
+    "joinButton": "Become a partner",
+    "materialsButton": "Promotional material",
+    "contactTitle": "Questions?",
+    "contactImpressum": "Write to us — our contact details are in the <link>legal notice</link>.",
+    "contactFallback": "Write to us through the contact details on this website.",
+    "footerLink": "Partner programme"
   }
 }

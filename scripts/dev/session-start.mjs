@@ -208,6 +208,7 @@ const SHIPPED_AREAS = new Set([
   "impressum",
   "login",
   "optin",
+  "partner",
   "plans",
 ]);
 const SHIPPED_TABLES = new Set([

@@ -55,7 +55,7 @@ export function PageHeader({
         // happen to be near each other" rather than as a header. The colour is
         // `--border` — applied globally in app/globals.css, so no border class
         // here names a value.
-        "mb-8 flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-start sm:justify-between",
+        "mb-6 flex flex-col gap-4 border-b pb-5 sm:mb-8 sm:flex-row sm:items-start sm:justify-between",
         className,
       )}
     >
@@ -68,8 +68,13 @@ export function PageHeader({
         {/* `sm:text-3xl`: the deepest page of the app and its sign-in screen
             wore ONE heading size before this line — nothing said which of the
             two was the top of a structure. The step is at `sm` because the
-            narrow layout has no room to spend on it. */}
-        <h1 className="truncate text-2xl font-semibold sm:text-3xl">{title}</h1>
+            narrow layout has no room to spend on it.
+            It WRAPS rather than truncating: on a phone a lesson title cut to
+            "Einführung: Warum Diäten …" hid what the page was (launch feedback
+            2026-12). `min-w-0` on the column above is what keeps a long title
+            from pushing the actions off the row; `break-words` catches one
+            unbroken word wider than the screen. */}
+        <h1 className="text-2xl font-semibold text-balance break-words sm:text-3xl">{title}</h1>
         {description && (
           // `max-w-2xl`: a one-sentence description running the full width of a
           // wide screen is the difference between a page that reads and one

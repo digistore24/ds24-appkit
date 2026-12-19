@@ -132,6 +132,14 @@ lässt.
   verkauft; ein Zahlplan ist eine Art, dafür zu bezahlen (monatlich, jährlich,
   einmal); der Product Key ist der kurze Name in der App, den ein Kauf
   freischaltet.
+- **Upsell** — ein zweites Angebot auf einer eigenen Seite, direkt nachdem
+  jemand das erste Produkt bezahlt hat und noch vor der Danke-Seite; ein Klick
+  auf Ja, und Digistore24 berechnet es als eigene Bestellung. Eingerichtet im
+  *Conversion Cockpit* von Digistore24 (`docs/digistore-upsells.md`).
+- **Affiliate · Promolink** — ein Partner, der dein Produkt mit seinem eigenen
+  Link (dem Promolink) bewirbt und an jedem Verkauf darüber eine Provision
+  bekommt; Digistore24 ordnet den Verkauf zu und zahlt sie aus. Die Seite für
+  Partner ist `/partner` (`docs/digistore-affiliates.md`).
 - **Bestelllink** — die Adresse, die ein Kaufen-Knopf öffnet. In DEV ist jeder
   davon automatisch ein Testkauf.
 - **IPN (Webhook)** — die Nachricht, die Digistore24 deiner App schickt, sobald

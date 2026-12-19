@@ -1,0 +1,7 @@
+{
+  "_comment": "The public page /partner, for people who want to promote this app's products for a commission (Digistore24 affiliates). It exists only while at least one product in config/digistore-products.json has an \"affiliate\" block with a commission above 0 — the commission, the promolink and the products all come from there. This file holds the two links only the Digistore24 backoffice can give you; both may stay null. The whole story: docs/digistore-affiliates.md.",
+  "_comment_invitationUrl": "The invitation link: a partner who signs up through it is accepted at once, for every product you ticked. Backoffice: My products → pencil icon → Links → Invite affiliates (or Affiliates & partners → Quick setup → Invite affiliates). Only approved products can be in it. null: the page tells partners to find you in the Digistore24 marketplace.",
+  "invitationUrl": null,
+  "_comment_materialsUrl": "Where your promotional material is: Digistore24's advertising media area, or a page of your own. null: the page offers none.",
+  "materialsUrl": null
+}

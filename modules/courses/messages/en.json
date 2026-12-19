@@ -44,6 +44,7 @@
     "brokenIntro": "While that is so, the course answers \"not found\" for everyone. This is what config/course.json says:",
     "emptyTitle": "There is no course here yet",
     "emptyBody": "The blocks and lessons live in content/course/*.json and reach this environment with `node run.mjs content-apply`. Rows do not travel with a deploy.",
+    "overviewEyebrow": "Your course",
     "progressTitle": "Your progress",
     "progressCount": "{done} of {total} lessons",
     "nextStep": "Next up: <lesson>{title}</lesson>",

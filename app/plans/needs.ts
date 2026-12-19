@@ -12,7 +12,7 @@
 // else to make the app say whatever they typed). A key the registry does not
 // hold, or one that is parked, says nothing at all.
 
-import { findProduct, isSold, type ProductDef } from "@/lib/digistore/products";
+import { findProduct, isListed, type ProductDef } from "@/lib/digistore/products";
 
 /** The query parameter a gated page sets when it sends the member here. */
 export const PLANS_NEEDS_PARAM = "needs";
@@ -33,5 +33,5 @@ export function neededProduct(
   const key = Array.isArray(raw) ? raw[0] : raw;
   if (!key || !KEY_SHAPE.test(key)) return null;
   const def = lookup(key);
-  return def && isSold(def) ? def : null;
+  return def && isListed(def) ? def : null;
 }

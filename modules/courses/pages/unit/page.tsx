@@ -292,7 +292,9 @@ export default async function CourseUnitPage({
           <Card id={slugifyAnchor(unit.slug)} className="scroll-mt-20">
             {/* No flex column here — `<LegalBody>` brings its own, and two
                 nested ones only mean the outer `gap` never applies. */}
-            <CardContent className="pt-6">
+            {/* No `pt-6` either: the card already pads its top, and the two together
+                left an empty band above the first line on a phone. */}
+            <CardContent>
               {/* DATA, not HTML. `parse()` hands back blocks and `<LegalBody>`
                   turns them into React elements — nothing here goes through
                   `dangerouslySetInnerHTML`, so there is no sanitiser to keep
