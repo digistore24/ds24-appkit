@@ -9,7 +9,15 @@ describe("isFirstUserOwnerAllowed", () => {
     expect(isFirstUserOwnerAllowed({ APP_ENV: "development" })).toBe(true);
     expect(isFirstUserOwnerAllowed({ APP_ENV: "dev" })).toBe(true);
     expect(isFirstUserOwnerAllowed({ APP_ENV: "local" })).toBe(true);
-    expect(isFirstUserOwnerAllowed({})).toBe(true); // unset = local development
+  });
+
+  it("refuses it when APP_ENV is not set at all — fail closed, like the dev login", () => {
+    // `appEnv()` reads an unset value as development; this decision does not.
+    // A host that lost its environment variable would otherwise make the next
+    // magic-link sign-in the admin. The start-up guard refuses to start
+    // without APP_ENV anyway — this makes the decision hold on its own.
+    expect(isFirstUserOwnerAllowed({})).toBe(false);
+    expect(isFirstUserOwnerAllowed({ APP_ENV: "" })).toBe(false);
   });
 
   it("refuses it in STAGING and PROD", () => {

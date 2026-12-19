@@ -72,6 +72,13 @@ const NOT_ASKED: DerivedImage = { variants: null, width: null, height: null };
  * defeats the whole purpose. A GIF therefore gets its measurements and no
  * variants, which the delivery side reads as "serve the original".
  */
+/**
+ * The most pixels libvips may decode for one upload — 50 megapixels, which
+ * is above every phone camera's full-resolution still and a tenth of what a
+ * decode bomb would like. Memory per decode is roughly four bytes a pixel.
+ */
+const MAX_INPUT_PIXELS = 50_000_000;
+
 const RESIZABLE = ["image/jpeg", "image/png", "image/webp"];
 
 /**
@@ -91,10 +98,19 @@ export async function deriveImageVariants(input: {
   const sharp = await loadSharp();
   if (!sharp) return { variants: [], width: null, height: null };
 
+  // 🚨 Every open goes through here, with a pixel ceiling. The bytes are a
+  // member's upload — sixteen sniffed bytes say "this is a PNG", and then
+  // libvips decodes the whole thing inside the app process. Its own default
+  // admits ~268 megapixels, which is a gigabyte of decoded image for a
+  // ten-megabyte file; `MAX_INPUT_PIXELS` refuses that before the decode
+  // starts. A refused image is measured as `null` and kept as uploaded — the
+  // upload stands, it just gets no variants.
+  const open = () => sharp(input.bytes, { limitInputPixels: MAX_INPUT_PIXELS });
+
   let width: number | null = null;
   let height: number | null = null;
   try {
-    const meta = await sharp(input.bytes).metadata();
+    const meta = await open().metadata();
     // `metadata()` types both as optional: a format sharp opened but cannot
     // describe answers `undefined`, and `0` would be a lie a `??` would tell.
     width = typeof meta.width === "number" && meta.width > 0 ? meta.width : null;
@@ -114,7 +130,7 @@ export async function deriveImageVariants(input: {
   const written: number[] = [];
   for (const target of variantWidthsFor(width)) {
     try {
-      const resized = await sharp(input.bytes)
+      const resized = await open()
         // `withoutEnlargement` on top of the width filter in
         // `variantWidthsFor()`: two guards for the same thing, because an
         // upscaled variant is bytes spent to serve a worse picture than the

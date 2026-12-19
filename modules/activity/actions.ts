@@ -27,7 +27,6 @@ import { recordSubmission, resultFor } from "@/modules/activity/results";
 import {
   ACTIVITY_RATE_BUCKET,
   ACTIVITY_RATE_LIMIT,
-  passedFrom,
   subjectProblem,
   type ActivityErrorCode,
 } from "@/modules/activity/rules";
@@ -61,6 +60,7 @@ export type ActivityState =
 export type ActivitySubmitResult =
   | {
       ok: true;
+      recorded: true;
       verdict: {
         final: boolean;
         score: number | null;
@@ -69,13 +69,14 @@ export type ActivitySubmitResult =
         feedback: string | null;
       };
       attempts: number;
-      /**
-       * `false`: a concurrent delivery got there first — the verdict may be
-       * shown, the attempt was counted at most once, and NOTHING was charged
-       * (the 14.2 contract: only a recorded outcome is metered).
-       */
-      recorded: boolean;
     }
+  /**
+   * A concurrent delivery got there first: not counted, not charged (the 14.2
+   * contract: only a recorded outcome is metered) — and 🚨 NO verdict. Handing
+   * it out let somebody send ten answers at once, have one counted and read the
+   * judgement on all ten, which is `maxAttempts` switched off.
+   */
+  | { ok: true; recorded: false; attempts: number }
   | { ok: false; code: ActivityErrorCode };
 
 /**
@@ -244,28 +245,21 @@ export async function submitActivityAction(input: {
     console.error("[activity] post-submit read failed:", error);
   }
 
+  if (!outcome.recorded) {
+    return { ok: true, recorded: false, attempts: stored?.attempts ?? 0 };
+  }
+
   return {
     ok: true,
+    recorded: true,
     verdict: {
       final: outcome.verdict.final,
       score: outcome.verdict.score ?? null,
       maxScore: outcome.verdict.maxScore ?? null,
-      // THIS delivery's judgement — for a recorded outcome it equals the
-      // stored row; for a lost race it must not be stitched from the
-      // winner's write (a chimera of two submissions).
-      passed:
-        outcome.recorded
-          ? (stored?.passed ?? null)
-          : (outcome.verdict.passed ??
-             passedFrom(
-               outcome.verdict.score ?? null,
-               outcome.verdict.maxScore ?? null,
-               activity.passMark,
-             )),
+      passed: stored?.passed ?? null,
       feedback: outcome.verdict.feedback ?? null,
     },
     // The current standing, whichever delivery wrote it.
     attempts: stored?.attempts ?? 0,
-    recorded: outcome.recorded,
   };
 }

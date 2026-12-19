@@ -97,6 +97,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { acceptedDeprecationIds, acceptedDeprecationReason } from "../accepted.mjs";
+import { partitionAccepted } from "../rules.mjs";
+
 const SOURCE = "npm registry";
 const DATE_SOURCE = "deps.dev";
 
@@ -309,6 +312,13 @@ export function youngFinding(entry, publishedAt, now, windowDays) {
  * reported because unmaintained is where an unfixed hole would sit, not because
  * it is one.
  *
+ * It carries an `id` — `deprecated:<name>` — so that a deprecation somebody has
+ * DECIDED about by name (`ACCEPTED_DEPRECATIONS` in ../accepted.mjs) can be
+ * recognised by `partitionAccepted()` the way an accepted advisory is: printed
+ * under ✅, never counted. Keyed on the name and not the version on purpose —
+ * the decision "stay on eslint 9 until its plugins admit 10" is about the
+ * package, and a patch release of 9 must not re-open it.
+ *
  * @param {{name: string, version: string}} entry
  * @param {unknown} text
  * @returns {import("../rules.mjs").Finding | null}
@@ -321,6 +331,7 @@ export function deprecatedFinding(entry, text) {
 
   return {
     severity: "medium",
+    id: `deprecated:${entry.name}`,
     title: "The publisher has marked this version deprecated",
     where: whereOfEntry(entry),
     why:
@@ -640,14 +651,30 @@ export const registry = {
     const now = Date.now();
 
     const findings = [];
+    const deprecations = [];
     for (const { entry, doc, publishedAt } of answer.answers) {
       const young = youngFinding(entry, publishedAt, now, window.days);
       if (young) findings.push(young);
       const deprecated = deprecatedFinding(entry, doc?.deprecated);
-      if (deprecated) findings.push(deprecated);
+      if (deprecated) deprecations.push(deprecated);
       const publisher = publisherFinding(entry, doc?._npmUser, doc?.maintainers);
       if (publisher) findings.push(publisher);
     }
+
+    // A deprecation somebody has decided about BY NAME — with the reason and the
+    // day it expires written down in ../accepted.mjs — is printed under ✅ and
+    // never counted, exactly as the advisories rung treats an accepted advisory.
+    // Only deprecations go through the set: a young package or a changed
+    // publisher is a fact about today that nobody can accept in advance.
+    const split = partitionAccepted(deprecations, acceptedDeprecationIds());
+    findings.push(...split.findings);
+    const accepted = split.accepted.map((finding) => ({
+      ...finding,
+      why: acceptedDeprecationReason(finding.id) || finding.why,
+      fix:
+        "Nothing to do here — the reason above names the day this changes. Take the " +
+        "entry out of scripts/security/accepted.mjs when it stops being true.",
+    }));
 
     // Two questions, two hosts, two counts — and either shortfall makes the
     // answer partial. 🚨 `clean` requires both to be whole.
@@ -676,7 +703,7 @@ export const registry = {
     // throws a skipped outcome's findings away (rules.mjs), so honesty there
     // would delete a real finding. Say it in the evidence instead — and never
     // say `clean`.
-    if (findings.length > 0) return { state: "found", findings, evidence };
+    if (findings.length > 0) return { state: "found", findings, accepted, evidence };
     if (!complete) {
       return {
         state: "skipped",
@@ -684,6 +711,6 @@ export const registry = {
         findings: [],
       };
     }
-    return { state: "clean", findings: [], evidence };
+    return { state: "clean", findings: [], accepted, evidence };
   },
 };

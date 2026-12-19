@@ -263,6 +263,7 @@ how far.
 | Host | What arrives | Set this |
 |---|---|---|
 | **Fly.io** | **appends** — documented, and measured: a request sent with `X-Forwarded-For: 1.2.3.4` arrived as `1.2.3.4, <real client>, <fly ip>`. Fly also sets its own header, which a client cannot forge because the service port is not reachable directly | `TRUSTED_CLIENT_IP_HEADER=fly-client-ip` |
+| **nginx, Caddy, Traefik or any single reverse proxy of your own** | **appends the client only** — the usual `proxy_add_x_forwarded_for` shape: a request sent with `X-Forwarded-For: 1.2.3.4` arrives as `1.2.3.4, <real client>`. Nothing of the proxy itself is in the chain, so the real client is the RIGHTMOST entry | `TRUSTED_PROXY_HOPS=0` — the default of 1 is written for hosts like Fly that append their own address as well, and behind a plain proxy it would read the forged entry |
 | **DigitalOcean App Platform** | the client is **not in `x-forwarded-for` at all** — that header carries the DO ingress server. DO documents its own header instead | `TRUSTED_CLIENT_IP_HEADER=do-connecting-ip` |
 | **Render** | **appends**, with Cloudflare in front of Render's load balancer (Cloudflare documents appending). A real chain looked like `<client>, <cloudflare>, <render lb>`. Cloudflare's own header carries the client and cannot be forged through their edge | `TRUSTED_CLIENT_IP_HEADER=true-client-ip` — or, without it, `TRUSTED_PROXY_HOPS=2`. ⚠️ Render's own documented snippet (`trust proxy 1` plus `split(',')[0]`) is wrong in both halves |
 | **Railway** | ⚠️ **unresolved.** Three Railway staff answers contradict each other — one says the edge appends and the rightmost value is the trustworthy one, another says they strip and the leftmost is, a third says both in one sentence. Their documentation does not mention the header, and `x-real-ip` is reported by Railway themselves as carrying the CDN edge address in some setups | **Measure it yourself, once, after the first deploy** (below). Until you have, `TRUSTED_PROXY_HOPS=1` is the default and the brakes are approximate |
@@ -602,6 +603,12 @@ Then `doctl apps create --spec .do/app.yaml`, and afterwards
   carries `?sslmode=require`, and the app honours what the URL says. Take the
   string as given — trimming the parameter is how you get a connection refused
   on the first request and not before.
+
+**What `sslmode=require` does not do, on any host:** it encrypts, and it does not
+check WHO answered. Between an app and a database on the host's private network
+that is the usual arrangement. Where the connection crosses the public internet,
+ask the provider for its CA certificate, put the file into the deploy, and set
+`?sslmode=verify-full` together with `NODE_EXTRA_CA_CERTS=/path/to/ca.crt`.
 
 ---
 

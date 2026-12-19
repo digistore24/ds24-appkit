@@ -242,13 +242,19 @@ The advisory finding, because it is the one a non-developer meets first.
 **The finding**, from `node run.mjs security-check`:
 
 ```
-❌ HIGH — Vulnerable dependency: tar-fs@2.1.1
-   Where:    package-lock.json
-   Why:      GHSA-pq67-2wwv-3xjx — link following lets an extracted archive write
-             outside the destination directory.
-   Fix:      Raise it to 2.1.2 or later.
-   Evidence: npm advisory, production dependency, answered off the lockfile.
+❌ HIGH — Zod can exhaust memory while validating oversized constrained collections
+   Where:    zod — GHSA-mrhx-c7xc-m3w5
+   Why:      This package is in what your app SHIPS, so it runs on a request
+             from a visitor. A known hole there is reachable by anybody who can
+             reach the app.
+   Fix:      A fixed version exists: `npm audit fix`, then `node run.mjs test`
+             — an update that breaks the build is not a fix.
+   Evidence: npm audit --omit=dev --audit-level=high --json reported it — npm
+             severity "high", reached through 1 package(s) in this tree.
 ```
+
+(The title is the advisory's own; a finding npm cannot name says `Known
+advisory <id>` instead. The shape is the command's, verbatim as of 2026-10-29.)
 
 **Step 1** — countable. It came out of `security-check`, so the proof is the
 `--json` re-read plus the rung's state.

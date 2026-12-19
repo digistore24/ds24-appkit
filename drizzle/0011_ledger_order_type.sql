@@ -1,0 +1,2 @@
+ALTER TABLE "token_ledger" DROP CONSTRAINT "token_ledger_topup_order";--> statement-breakpoint
+ALTER TABLE "token_ledger" ADD CONSTRAINT "token_ledger_order_type" UNIQUE("account_id","ds24_order_id","type");

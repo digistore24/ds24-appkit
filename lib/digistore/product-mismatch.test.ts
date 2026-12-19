@@ -23,6 +23,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const CHEAP = { key: "cheap_plan", kind: "subscription" as const };
 const EXPENSIVE = { key: "expensive_plan", kind: "subscription" as const };
+/** In the registry, with no id in any environment. */
+const UNSYNCED = { key: "unsynced_plan", kind: "subscription" as const };
 
 // id → product, the way a synced registry would answer.
 const BY_DS24_ID: Record<string, typeof CHEAP> = {
@@ -32,6 +34,7 @@ const BY_DS24_ID: Record<string, typeof CHEAP> = {
 const BY_KEY: Record<string, typeof CHEAP> = {
   [CHEAP.key]: CHEAP,
   [EXPENSIVE.key]: EXPENSIVE,
+  [UNSYNCED.key]: UNSYNCED,
 };
 
 vi.mock("@/lib/digistore/products", () => ({
@@ -40,6 +43,13 @@ vi.mock("@/lib/digistore/products", () => ({
     if (!found) throw new Error(`unknown product ${key}`);
     return found;
   },
+  SYNC_ENVS: ["prod"],
+  productIdsOf: (def: { key: string }) =>
+    Object.fromEntries(
+      Object.entries(BY_DS24_ID)
+        .filter(([, product]) => product.key === def.key)
+        .map(([id]) => ["de", id]),
+    ),
   productByDs24Id: (id: string | null | undefined) => (id ? BY_DS24_ID[String(id)] ?? null : null),
 }));
 
@@ -67,9 +77,10 @@ vi.mock("@/lib/entitlements/manage", () => ({
 
 vi.mock("@/lib/tokens/account", () => ({
   creditTokens: vi.fn().mockResolvedValue({ credited: true }),
-  disarmAutoReload: vi.fn().mockResolvedValue(false),
+  disarmReversedMandate: vi.fn().mockResolvedValue(false),
   getTokenAccount: vi.fn().mockResolvedValue(null),
   setAutoReload: vi.fn(),
+  reverseTokenCredit: vi.fn().mockResolvedValue({ reversed: false, memberId: null, debited: 0, shortfall: 0, balance: 0 }),
 }));
 
 import { onPaymentEvent } from "./payment-event";
@@ -142,11 +153,28 @@ describe("custom vs. the charged product", () => {
     expect(errors).toHaveLength(0);
   });
 
-  it("believes `custom` when the charged id is unknown to the registry", async () => {
-    // The not-yet-synced product and the product sold outside this registry —
-    // both described in resolveProduct's header. A mismatch cannot be claimed
-    // against an id nothing can resolve.
+  it("🚨 grants NOTHING when the charged id is unknown and the named product is synced", async () => {
+    // A buyer can write `custom` on an ordinary order-form link. On a connection
+    // that covers the vendor's other products too, naming this app's plan on a
+    // purchase of something else must not buy it.
     await onPaymentEvent(payload({ product_id: "9999" }));
+
+    expect(applyGrantTransition).not.toHaveBeenCalled();
+    expect(errors).toHaveLength(1);
+    expect(errors[0]![1]).toBeInstanceOf(Error);
+  });
+
+  it("believes `custom` while the named product has no id anywhere — not synced yet", async () => {
+    await onPaymentEvent(
+      payload({ product_id: "9999", custom: `m:${MEMBER};t:${TOKEN};p:${UNSYNCED.key}` }),
+    );
+
+    expect(grantedKey()).toBe(UNSYNCED.key);
+    expect(errors).toHaveLength(0);
+  });
+
+  it("believes `custom` when the payload names no product at all", async () => {
+    await onPaymentEvent(payload());
 
     expect(grantedKey()).toBe(CHEAP.key);
     expect(errors).toHaveLength(0);

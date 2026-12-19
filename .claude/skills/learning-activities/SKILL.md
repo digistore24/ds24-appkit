@@ -210,4 +210,6 @@ already done that?" needs an answer next month.
 
 An element that judges belongs in the UX pass (`ux-gateway` — its keyboard
 check now has something to check) and the security pass (`security-gateway`
-— the bundle search). Name whichever has not run and offer to start it.
+— the bundle search, and the server-side grading is a new route with a new
+answer). Name whichever has not run and **start it** — a check is not a
+question the customer has to say yes to; the fixes it proposes are.

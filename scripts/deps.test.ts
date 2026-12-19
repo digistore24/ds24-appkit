@@ -17,7 +17,7 @@
 // at the call site), and a reason that cannot be recovered from git history says
 // **that**, plus what was measured, rather than an invented rationale.
 //
-// Five overrides are pinned here, one measurement, one refusal, one
+// Seven overrides are pinned here, one measurement, one refusal, one
 // non-decision — one field that is not an override at all (`allowScripts`,
 // section 6), and one deprecation accepted by name with its expiry measured
 // (`eslint`, section 7).
@@ -110,6 +110,43 @@
 // — `createMedia()` uses it to write the narrower image variants — deliberately
 // at the same range, so the two cannot drift apart. next's own optional ^0.34.5
 // is still in the lockfile, which is what the override is still holding down.
+//
+// ── 1d. js-yaml — CPU exhaustion, through eslint, never shipped ────────────
+// `c7b2055`: GHSA-2883-xcg3-v3hh in `js-yaml <4.3.2` (and the 3.x line below
+// 3.15.2) — `maxTotalMergeKeys` did not bound the CPU a document with empty
+// merge sources can burn. It reaches this project only through
+// eslint → @eslint/eslintrc, so nothing a customer's visitors load runs it; it
+// was fixed rather than accepted because the fix is one line and the
+// alternative is an entry in `scripts/security/accepted.mjs` that somebody has
+// to re-judge later. The override is what keeps a FRESH install from resolving
+// the older copy eslintrc's own `^4.1.0` range admits.
+//
+// ── 1e. zod — memory exhaustion in a package nothing here imports ──────────
+// `2026-10-29`: GHSA-mrhx-c7xc-m3w5, high — zod can exhaust memory while
+// validating oversized constrained collections, fixed in 4.6.6 and NOT
+// backported to 3.x. It arrives twice: as an optional peer of
+// `@anthropic-ai/sdk` (only its `helpers/zod` entry point touches it, and this
+// app imports neither) and under `eslint-plugin-react-hooks` (dev). So the
+// vulnerable code is never reached — and it still had to go, because
+// `npm audit` and the `advisories` rung of `node run.mjs security-check` rate
+// the lockfile, not the import graph, and a customer's very first
+// `security-check` opened with one HIGH that was not theirs to judge. Both
+// consumers declare `^3.25.0 || ^4.0.0`, so the override to ^4.6.7 resolves
+// without an ERESOLVE and `npm audit` answers 0 again. The floor is 4.6.6; a
+// direct dependency was refused for the same reason as nanoid (section 1b).
+//
+// ── 1f. next, next-intl, nodemailer — what npm audit did not know ─────────
+// `2026-12-19`: `npm audit` named none of these three; the vendors' own
+// repositories did. next: seven advisories of 2026-12-15, four of them high,
+// fixed in 16.5.2. next-intl: a crafted `Accept-Language` header keeps the
+// server busy, high, fixed in 4.16.3, and open redirects fixed in 4.17.3 — this
+// app reads that header on every request. nodemailer: a crafted address sends
+// the mail to somebody else as well, high, fixed in 10.6.8 — and sign-in links
+// travel through it.
+//
+// Section 1a says "this app asks for ^9" of nodemailer; it has been ^10 since.
+// The reason for the override is unchanged: one resolution instead of an
+// ERESOLVE block.
 //
 // ── 2. brace-expansion must carry the expansion cap ────────────────────────
 // GHSA-mh99-v99m-4gvg: a brace bomb expands without bound and takes the process
@@ -251,7 +288,7 @@ const BRACE_EXPANSION_FLOORS: Record<string, string> = { "1": "1.1.18", "5": "5.
  * The overrides whose reason names a specific advisory, and the version that
  * closes it — sections 1b and 1c above.
  *
- * Only these two: `esbuild` has its own block below (it is a floor, and the
+ * Only these four: `esbuild` has its own block below (it is a floor, and the
  * shape of the range is the whole point there), and `postcss` / `nodemailer` are
  * not about one advisory but about an older copy somebody else brings, which is
  * a state of the tree rather than a version anybody can name. A reason with no
@@ -260,6 +297,9 @@ const BRACE_EXPANSION_FLOORS: Record<string, string> = { "1": "1.1.18", "5": "5.
 const ADVISORY_FLOORS: Record<string, { floor: string; advisory: string }> = {
   nanoid: { floor: "3.3.17", advisory: "GHSA-2v37-7h3g-55p8, high, and in what the app SHIPS" },
   sharp: { floor: "0.35.0", advisory: "the libvips CVEs next's own ^0.34.5 range sits in" },
+  "js-yaml": { floor: "4.3.2", advisory: "GHSA-2883-xcg3-v3hh, high, dev-only through eslint (section 1d)" },
+  nodemailer: { floor: "10.6.8", advisory: "mail to a recipient nobody named, high (section 1f)" },
+  zod: { floor: "4.6.6", advisory: "GHSA-mrhx-c7xc-m3w5, high, imported by nothing here (section 1e)" },
 };
 
 /** Packages that must never appear in `overrides` — see decision 3 above. */
@@ -463,6 +503,21 @@ describe("the overrides that hold a named advisory out of the tree", () => {
             `Regenerate package-lock.json.`,
         ).toBe(true);
       }
+    }
+  });
+});
+
+describe("the direct dependencies whose advisories npm audit did not know", () => {
+  // Section 1f. A range in package.json is not enough — `^16.4.2` covers the
+  // vulnerable 16.5.1 as well — so the lockfile is what gets asked.
+  it.each([
+    ["next", "16.5.2"],
+    ["next-intl", "4.17.3"],
+  ])("%s is at or above %s", (name, floor) => {
+    const copies = resolved(name);
+    expect(copies.length).toBeGreaterThan(0);
+    for (const { where, version } of copies) {
+      expect(atLeast(version, floor), `${where} resolved ${name}@${version}`).toBe(true);
     }
   });
 });

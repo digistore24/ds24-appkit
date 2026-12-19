@@ -57,7 +57,7 @@ export async function guardSendBlock(
   // two hours old must be told they are silenced — the grace is a sentence
   // about being new, and it would read as the reason when it is not.
   //
-  // Only posts are counted here. A direct message is braked by the tighter
+  // Only NEW posts are counted here — an edit adds none. A direct message is braked by the tighter
   // ten-minute bucket in `messages.ts` instead, which needs no query of its own
   // and answers a question a daily count cannot: the shape unwanted contact
   // takes is five conversations in five minutes, not thirty over a day.
@@ -84,7 +84,7 @@ export async function guardSendBlock(
  * A plain union rather than an object carrying ids: nothing here needs one, and
  * a field with no reader is a field the next person fills in wrongly.
  */
-export type WriteAct = "post" | "dm";
+export type WriteAct = "post" | "edit" | "dm";
 
 /**
  * The grace this member is under, or `null` — derived, stored nowhere.

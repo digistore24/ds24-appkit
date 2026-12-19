@@ -476,7 +476,7 @@ export interface ManualGrant {
  * A PLAIN INSERT, deliberately, and it must not grow an `onConflictDoNothing`
  * by pattern from `activateGrant`. That arbiter is the PARTIAL unique index on
  * (ds24_purchase_id, product_key) WHERE ds24_purchase_id IS NOT NULL — and a
- * manual row has `ds24_purchase_id` NULL by the `grants_provenance` CHECK, so
+ * manual row has `ds24_purchase_id` NULL (this insert sets none), so
  * the predicate is never satisfied and the clause could never fire. It would be
  * dead code that reads like a safety net. A BARE `.onConflictDoNothing()` would
  * be worse still: it would swallow a genuine constraint failure and report a
@@ -582,17 +582,16 @@ export interface RevokedGrant {
  *
  * A SEPARATE FUNCTION, not a case in `applyGrantTransition` (§D2). That one is
  * keyed on `PurchaseGrantRef` and every branch bails without a
- * `ds24PurchaseId`; a manual grant has none by the `grants_provenance` CHECK,
+ * `ds24PurchaseId`; a manual grant is written without one,
  * so it could not reach one anyway. `endGrant` stays UNEXPORTED, and its only
  * caller stays `applyGrantTransition` — that is what makes "an admin path
  * cannot end a purchase grant" a structural property rather than a promise.
  *
  * The read decides, the STATEMENT is what makes it true:
  *
- *  - `eq(grants.source, "manual")` — AC 2, in the SQL. NOT left to the
- *    `grants_provenance` CHECK: that CHECK is hand-written into migration 0012
- *    and absent from drizzle's snapshots, so a database built with `db:push`
- *    does not have it. `endGrant` and `suspendGrant` both carry the filter
+ *  - `eq(grants.source, "manual")` — AC 2, in the SQL. No constraint
+ *    in the database says it: the migrations carry no CHECK on this table, so
+ *    this filter is the only thing that does. `endGrant` and `suspendGrant` both carry the filter
  *    explicitly for the same reason. Hiding the menu entry is not a control at
  *    all — the server action is an HTTP endpoint of its own and the grant id
  *    arrives from the client.
@@ -887,9 +886,8 @@ export async function openPurchaseGrantByPurchase(ds24PurchaseId: string): Promi
  *
  * Keyed on the PURCHASE, not on the Member — a refund closes the grant for the
  * purchase that was refunded, whoever ended up owning it. It cannot reach a
- * manual grant even so: the `grants_provenance` CHECK makes
- * `ds24_purchase_id` NULL for every `source='manual'` row, so the key simply
- * does not match one. AD-1's write split holds without a second condition.
+ * manual grant either: `ds24_purchase_id` is written for no
+ * `source='manual'` row, and the statement filters on `source` besides.
  */
 async function endGrant(
   reason: GrantEndReason,
@@ -927,10 +925,8 @@ async function endGrant(
         // "One row per purchase" is a property the CREATE path needs; the
         // revoke path must close everything that purchase paid for.
         //
-        // `source` explicitly, not by relying on the grants_provenance CHECK:
-        // that CHECK is hand-written into 0012 and absent from drizzle's
-        // snapshots, so a database built with `db:push` does not have it. The
-        // invariant that a refund can never reach a manual grant belongs here,
+        // `source` explicitly: no constraint in the database says it. The
+        // invariant that a refund can never reach a manual grant lives here,
         // where it is local and cannot be lost.
         eq(grants.source, "purchase"),
         // AC 4, and the first-writer-wins rule for `endedReason`: a
@@ -1006,10 +1002,8 @@ async function suspendGrant(ref: PurchaseGrantRef, handle: GrantDb = db): Promis
       and(
         eq(grants.ds24PurchaseId, ref.ds24PurchaseId),
         eq(grants.productKey, ref.productKey),
-        // Explicitly, not by relying on the `grants_provenance` CHECK — it is
-        // hand-written into 0012 and absent from drizzle's snapshots, so a
-        // database built with `db:push` does not have it. A missed payment
-        // must never reach a manual grant.
+        // Explicitly, for the reason above: a missed payment must never reach a
+        // manual grant.
         eq(grants.source, "purchase"),
         isNull(grants.endedAt),
         isNull(grants.suspendedAt),

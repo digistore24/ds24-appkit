@@ -530,8 +530,14 @@ export async function editOwnPost(
   const denial = canEditOwnPost(found.post, viewer.memberId, found.discussion);
   if (denial) throw new CommunityError(denial);
 
+  // 🚨 An edit PUBLISHES, so it asks what a post asks. Without these two a
+  // silenced member kept writing by rewriting an old post, and a brand-new one
+  // got their links in by posting a harmless sentence first.
+  await guardSendBlock(viewer.memberId, "edit");
+
   const content = checkPostContent(input.content);
   if (!content.ok) throw new CommunityError(content.code);
+  await guardGraceLinks(viewer.memberId, content.content);
 
   // ⚠️ **An edit spends an allowance too.** Without this the brake covered
   // two of the four write paths, and a member who hit `communityPostRateLimited` could

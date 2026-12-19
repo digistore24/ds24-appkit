@@ -39,7 +39,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { blankComments } from "../lib/source-text.mjs";
-import { RUNGS } from "./check.mjs";
+import { RUNGS, selectRungs } from "./check.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const RUNG_DIR = path.join(HERE, "rungs");
@@ -281,5 +281,47 @@ describe("🚨 no rung ever acquires its own tool", () => {
       "container.mjs",
       "history.mjs",
     ]);
+  });
+});
+
+// ── `--only`: a subset for the callers that cannot afford the ladder ───────
+
+describe("selectRungs — the subset the pre-commit hook and a narrow question ask", () => {
+  const ids = () => RUNGS.map((rung) => rung.id);
+
+  it("with no --only, every rung runs and the record is written", () => {
+    const picked = selectRungs(RUNGS, ["--json"]);
+    expect(picked.only).toBeNull();
+    expect(picked.rungs).toBe(RUNGS);
+    expect(picked.unknown).toEqual([]);
+  });
+
+  it("names rungs by id, in either spelling, and keeps the ladder's order", () => {
+    const a = selectRungs(RUNGS, ["--only", "invisible-text,secrets"]);
+    const b = selectRungs(RUNGS, ["--only=secrets, invisible-text"]);
+    for (const picked of [a, b]) {
+      expect(picked.rungs.map((rung) => rung.id)).toEqual(["secrets", "invisible-text"]);
+      expect(picked.only?.sort()).toEqual(["invisible-text", "secrets"]);
+      expect(picked.unknown).toEqual([]);
+    }
+  });
+
+  it("🚨 an unknown id is reported, never silently dropped — a hook running nothing is green for the wrong reason", () => {
+    const picked = selectRungs(RUNGS, ["--only", "secrets,no-such-rung"]);
+    expect(picked.unknown).toEqual(["no-such-rung"]);
+    expect(selectRungs(RUNGS, ["--only", ""]).rungs).toEqual([]);
+  });
+
+  it("the pre-commit hook asks two rungs that exist, are tier 1 and need no network", () => {
+    // The hook's own constant, read as text so a rename here goes red there.
+    const hook = readFileSync(path.join(import.meta.dirname, "..", "dev", "pre-commit.mjs"), "utf8");
+    const m = /const SECURITY_RUNGS = "([^"]+)"/.exec(hook);
+    expect(m, "scripts/dev/pre-commit.mjs no longer names SECURITY_RUNGS").not.toBeNull();
+    const asked = m![1]!.split(",");
+    for (const id of asked) {
+      expect(ids()).toContain(id);
+      expect(RUNGS.find((rung) => rung.id === id)?.tier).toBe(1);
+    }
+    expect(asked).toContain("secrets");
   });
 });

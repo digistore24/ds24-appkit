@@ -361,7 +361,7 @@ it is not a run, and the readers above refuse it by name for that reason.
 ### The header, and the tally under it
 
 ```markdown
-Checks: secrets, deps, code, pay, api        (host: skipped — not deployed yet)
+Checks: secrets, deps, code, pay, api, verdicts   (host: skipped — not deployed yet)
 App:    local, commit a1b2c3d
 
 🚨 CRITICAL 0   ❌ HIGH 2   ⚠️ MEDIUM 3   ℹ️ LOW 1   ✅ accepted 2

@@ -43,12 +43,22 @@
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { and, count, eq, isNotNull, or, sql } from "drizzle-orm";
-import { appEnv } from "@/lib/env-guard";
+import { serverEnv } from "@/lib/env-guard";
 import type { Role } from "@/lib/roles";
 
-/** true if a first account may be promoted to owner in this environment. */
+/**
+ * true if a first account may be promoted to owner in this environment.
+ *
+ * `serverEnv`, not `appEnv`: an unset `APP_ENV` answers `null` here and so
+ * `false`. `appEnv()` would read it as "development", and this is the one
+ * decision in the tree that hands out user management — a host that lost its
+ * environment variable must not turn the next magic-link sign-in into the
+ * admin. The start-up guard (`instrumentation.ts`) already refuses to start
+ * without `APP_ENV`; this makes the decision hold on its own as well, the way
+ * `lib/auth/dev-login.ts` and `lib/setup/guard.ts` already do.
+ */
 export function isFirstUserOwnerAllowed(env: { APP_ENV?: string }): boolean {
-  return appEnv(env.APP_ENV) === "development";
+  return serverEnv(env.APP_ENV) === "development";
 }
 
 /**

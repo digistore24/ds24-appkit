@@ -117,7 +117,23 @@ function tailLog(lines = 30) {
   return readFileSync(LOG_FILE, "utf8").split("\n").slice(-lines).join("\n");
 }
 
-export async function start(wanted) {
+/**
+ * Who can reach the dev server: this computer, unless `--lan` says otherwise.
+ *
+ * 🚨 Next listens on EVERY interface when it is told nothing, and this is the
+ * one environment with a sign-in that asks for no password and with error pages
+ * that print source. `127.0.0.1` and not `localhost`, because a system that
+ * resolves the name to `::1` first would bind where `portInUse()` does not look.
+ */
+export function listenArgs(lan) {
+  return lan ? [] : ["--hostname", "127.0.0.1"];
+}
+
+const LAN_WARNING =
+  "⚠ --lan: every device on this network can open the app while it runs — error pages\n" +
+  "  with source code included. Only on a network you trust.";
+
+export async function start(wanted, { lan = false } = {}) {
   const running = runningPid();
   if (running) {
     console.log(`App is already running (PID ${running}) — http://localhost:${appPort(wanted)}`);
@@ -132,7 +148,8 @@ export async function start(wanted) {
   // "w", not "a": each start gets a fresh log, so `logs` after a failed start
   // shows this run's error and not the one from three days ago.
   const log = openSync(LOG_FILE, "w");
-  const child = spawn(process.execPath, [nextBin(), "dev", "--port", String(port)], {
+  if (lan) console.log(LAN_WARNING);
+  const child = spawn(process.execPath, [nextBin(), "dev", "--port", String(port), ...listenArgs(lan)], {
     detached: true,
     stdio: ["ignore", log, log],
   });
@@ -160,9 +177,10 @@ export async function start(wanted) {
 }
 
 /** The dev server in the foreground — logs straight in the terminal, Ctrl-C ends it. */
-export async function dev(wanted) {
+export async function dev(wanted, { lan = false } = {}) {
   const port = await chooseAppPort(appPort(wanted));
-  return run(process.execPath, [nextBin(), "dev", "--port", String(port)]);
+  if (lan) console.log(LAN_WARNING);
+  return run(process.execPath, [nextBin(), "dev", "--port", String(port), ...listenArgs(lan)]);
 }
 
 /**

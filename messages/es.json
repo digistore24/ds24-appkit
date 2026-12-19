@@ -668,6 +668,9 @@
   },
   "confirmEmail": {
     "title": "Confirmar tu dirección de correo electrónico",
+    "askTitle": "¿Trasladar la cuenta a esta dirección?",
+    "askBody": "Una cuenta se va a trasladar a {email}. Confírmalo solo si lo has pedido tú. Las compras que hayas hecho con esta dirección pertenecerán después a esa cuenta. Si no has sido tú, cierra esta página; entonces no pasa nada.",
+    "ctaConfirm": "Sí, confirmar la dirección",
     "successTitle": "Dirección cambiada",
     "successBody": "A partir de ahora tu cuenta está disponible en {email}. Los enlaces de acceso se enviarán allí.",
     "alreadyBody": "Este cambio ya estaba confirmado — tu cuenta ya está disponible en {email}. No tienes que hacer nada más.",

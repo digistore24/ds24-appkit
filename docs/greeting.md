@@ -153,7 +153,10 @@ orders everything else on this line, never by a special case.
 It carries no finding: no package, no path, no host, no title — the record does not
 hold them, deliberately, and the round's report is never opened. The commands it
 names are `node run.mjs security-check`, which is what prints the findings, and the
-skill `operate`, which is what walks the round.
+skill `operate`, which is what walks the round. 🚨 **When the line names
+`security-check`, the agent runs it — before the first change of the session,
+without asking.** It needs no database, asks nobody anything and takes a minute;
+naming it back to the customer is the one thing the line was not written for.
 
 🚨 **Neither of those is monitoring, and the difference is the one that matters
 at three in the morning: an app that is down cannot mail you about being down.**

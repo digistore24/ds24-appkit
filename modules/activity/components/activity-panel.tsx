@@ -204,10 +204,13 @@ export function ActivityPanel({ activityId, subject, children }: ActivityPanelPr
           return;
         }
         setAttempts(result.attempts);
+        if (!result.recorded) {
+          setNotRecorded(true);
+          return;
+        }
         setScore(result.verdict.score);
         setMaxScore(result.verdict.maxScore);
         setPassed(result.verdict.passed);
-        if (!result.recorded) setNotRecorded(true);
         // The live region says only what no Callout will: a pass renders the
         // success Callout (role="status", announces itself).
         if (!result.verdict.final) {

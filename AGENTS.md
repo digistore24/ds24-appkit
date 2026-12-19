@@ -66,7 +66,8 @@ normal path**: it has no session-start event, so this app ships it no hook at al
 
 One more line can appear, `[Operations: …]` — what is open about RUNNING this app.
 🚨 Its ABSENCE is a state, not an omission: silence means at least one check ran
-and nothing is open at HIGH or CRITICAL. Every sentence it can say, and the
+and nothing is open at HIGH or CRITICAL. **When it names `security-check`, run
+it before the first change — it asks nobody.** Every sentence it can say, and the
 greeting's three wirings: **[`docs/greeting.md`](docs/greeting.md)**. **Every
 technical word they meet has one plain meaning in [`docs/glossary.md`](docs/glossary.md)**
 — put it in the sentence, in their language; never send them to the file instead.
@@ -292,7 +293,11 @@ are not what they look like: **[`docs/troubleshooting.md`](docs/troubleshooting.
 4. **Texts in every `messages/<code>.json`** — all of them, and the list is
    `LOCALES` in `i18n/config.ts`. Find a key with grep, never by reading a catalogue.
 5. **Write tests** (`vitest`) for the new logic and rules.
-6. `npm run typecheck && npm run test`, green, before the deploy.
+6. `npm run typecheck && npm run test`, green, before the deploy. **And `node
+   run.mjs security-check` whenever the change added a dependency, an
+   `app/api/` route or a Server Action** — it asks nobody, needs no database,
+   and a rung that could not look says so; a `node run.mjs security-check --only
+   secrets,invisible-text` already runs in every commit.
 7. **`node run.mjs start && node run.mjs smoke && node run.mjs errors`** — call the new
    page up yourself, signed in, then ask the log.
 8. **`node run.mjs ux-check`**, then look at the page as the customer: empty state,

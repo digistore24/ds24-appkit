@@ -32,6 +32,12 @@ export interface SignedUrlOptions {
   contentType?: string;
 }
 
+/** What `head()` knows. `etag` is null where a driver or provider has none. */
+export interface StoredHead {
+  bytes: number;
+  etag: string | null;
+}
+
 /**
  * What every driver can do.
  *
@@ -55,7 +61,7 @@ export interface MediaStore {
    * nowhere to pass it, so its `timedOut` answer could never be produced and the
    * watchdog could hang on a bucket that accepts a connection and never replies.
    */
-  head(key: string, signal?: AbortSignal): Promise<{ bytes: number } | null>;
+  head(key: string, signal?: AbortSignal): Promise<StoredHead | null>;
   getBytes(key: string): Promise<Uint8Array | null>;
   /** An address anybody may fetch, or null when this driver has none. */
   publicUrl(key: string): string | null;
@@ -125,8 +131,13 @@ export interface MediaStore {
    * ⚠️ A single-request copy tops out where a single presigned `PUT` does —
    * five gigabytes at the major providers, which is exactly where
    * `MAX_BYTES_CEILING` in `lib/media/config.ts` sits and why it sits there.
+   *
+   * 🚨 `ifMatch` is the `etag` that `head()` answered, and the copy fails when
+   * the source is no longer that object. The address the browser writes to stays
+   * live while the checks run, so without it somebody could swap the object
+   * between the check and the copy and have an unchecked one served.
    */
-  copy(fromKey: string, toKey: string, contentType: string): Promise<void>;
+  copy(fromKey: string, toKey: string, contentType: string, ifMatch?: string | null): Promise<void>;
 }
 
 export function driverFromEnv(env: NodeJS.ProcessEnv = process.env): MediaDriver {

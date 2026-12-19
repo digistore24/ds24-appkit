@@ -44,7 +44,8 @@ following rules. They are the "golden path" — do not rip them out.
   is a lie. The identity in `tracking[custom]` is the authenticated path.
 - ⚠️ **That holds for WHO, not for WHAT.** The product key in `custom` is checked
   against the `product_id` Digistore24 says it charged, and the charged one wins
-  — never grant on the named key alone
+  — never grant on the named key alone, and an id this registry does not know
+  grants nothing
   ([`docs/digistore-integration.md`](../../../docs/digistore-integration.md) →
   *Who decides which product was bought*).
 - Attribution only ever **grants**, never revokes. Never clear
@@ -260,7 +261,8 @@ data, and the changes that matter are already recorded elsewhere.
   will accept and the code will not.
 - `/account/confirm-email` is authenticated by its single-use token, not by a
   session — the mail is read wherever the inbox is. Do not "fix" it into
-  `/dashboard`.
+  `/dashboard`. 🚨 Opening it changes nothing; the button does. A mail scanner
+  opens every link, so no mailed link may act on a GET.
 - 🚨 **Where a mailed link POINTS is `APP_URL`, and it is not negotiable.**
   `applyAuthUrl()` ([`lib/auth/auth-url.mjs`](../../../lib/auth/auth-url.mjs))
   runs at the top of `auth.config.ts` so that Auth.js cannot take its origin

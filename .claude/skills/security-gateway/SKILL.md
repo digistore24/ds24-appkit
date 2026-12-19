@@ -41,8 +41,11 @@ Ten checks. You do not have to know which one you want.
 
 - If the user already said what they want ("check the secrets", "is `/api/v1`
   safe?"), start that check. Do not show the menu first.
-- Otherwise show the table, say that **`all`** is the one to run before a
-  launch, and wait for an answer. A number, a name or a description all count.
+- Otherwise **do not ask which check — decide and say so in one line**: no
+  dated report under `docs/reports/` yet → **`all`**, one exists → **`since`**
+  (§10). Then start. The table is for the user who wants to steer, not a
+  question the customer has to answer before anything happens; measured, a
+  customer who is asked "which of ten checks" picks none.
 - Before a launch, after a security-relevant change, or when in doubt: **`all`**.
 - For the recurring round on an app that has **already been reviewed once**, and
   only then: **`since`** (§10). No previous report means `all` — a diff against
@@ -184,8 +187,9 @@ and the second row (not in the tree, but in history) is either the higher rung's
 `git log -p --all -S`.
 
 **A skipped rung goes into the report's `Checks:` line as skipped** — exactly the
-treatment `host` gets before the first deploy: `(history: skipped — gitleaks not
-installed)`. A check nobody ran must be visible in the header, or three months
+treatment `host` gets before the first deploy: `(secrets-history: skipped —
+gitleaks not installed)`, the rung's own id as `node run.mjs security-check`
+prints it. A check nobody ran must be visible in the header, or three months
 later the report reads as if everything had been looked at.
 
 The rule that keeps this check honest: **a secret is a finding when the concrete
@@ -294,8 +298,9 @@ secret store, `APP_ENV`, the database, the cron secret and backups.
 
 **The countable half of it is one command:
 `node run.mjs security-check --url https://<the live domain>`.** Its `live` rung
-asks the deployed app what a **stranger** gets — the four security headers as
-they actually arrive after every proxy and CDN, the cookie flags on the real
+asks the deployed app what a **stranger** gets — the headers it judges (HSTS,
+nosniff, framing, CSP) as they actually arrive after every proxy and CDN, the
+cookie flags on the real
 origin, and every `/dashboard` route probed once with **no session**, where a
 2xx is 🚨 CRITICAL. Run it before you write this section up and repeat what it
 measured; it needs no account and no key, and it sends nothing at all — no
@@ -424,7 +429,9 @@ things are this skill's own:
 
 - **`Checks:` names the seven checks above**, and for every one that did not run
   in full it says **scoped** or **skipped with its reason** — the treatment
-  `host` already gets before the first deploy.
+  `host` already gets before the first deploy. A **rung** of `security-check`
+  that skipped (`secrets-history`, `signatures`, `container-scan`) is written
+  under the check it belongs to, by its own id, the way §5 shows it.
 
 - **A `Scope:` block, and a `## Not covered by this run` section after the
   findings, belong to a `since` pass (§10) and to nothing else.** Where they do

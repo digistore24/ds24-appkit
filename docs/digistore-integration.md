@@ -248,10 +248,19 @@ the price was not a second opinion either. Finding M-2 of the 2026-08-18 scan.
 Today the two are compared. The named key stands only when it **is** the product
 Digistore24 says it charged; when they differ, the **charged** one wins and a
 `console.error` with an `Error` goes into the log, where `node run.mjs errors`
-can see it. A `product_id` this registry cannot resolve is not a mismatch — an
-unsynced product and a product sold outside the registry both look like that,
-and a purchase carrying no `custom` at all still resolves through `product_id`
-alone, which is what gives an anonymous purchase its Product Key.
+can see it. A purchase carrying no `custom` at all still resolves through
+`product_id` alone, which is what gives an anonymous purchase its Product Key.
+
+🚨 **A `product_id` this registry does not know grants nothing as soon as the
+named product has an id of its own.** The order is written, with its
+`ds24ProductId`, and the same `console.error` goes into the log. The name is
+believed only where the registry has no better answer: the payload carries no
+`product_id`, the named product has no id in any environment yet (not synced),
+or two offerings share the charged id and the named one is among them
+(`nameIsCredible()`). Until 2026-12-19 every unknown id let the name through —
+and on a connection covering more than this app's products (`--products all`)
+that meant buying the vendor's cheapest other product and naming this app's
+dearest plan.
 
 ⚠️ **The open question, and its date.** `lib/digistore/buyUrl.ts` sets
 `tracking[custom]` server-side in the `createBuyUrl` call and the checkout URL

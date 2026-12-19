@@ -114,7 +114,8 @@ A ladder of independent checks — the advisory databases, package signatures, t
 public registry, this app's own defences, the files git is about to publish, and
 what a stranger receives from the real domain — with one verdict and one exit
 code.
-Every rung is described in `CLAUDE.md` → *Local commands*, and the judgement
+Every rung describes itself when it runs — its label, what it asked and what
+it could not see — and the judgement
 half — severities, what to fix, what to accept in writing — is the skill
 [`security-gateway`](../.claude/skills/security-gateway/SKILL.md), which writes
 the dated report.
@@ -135,8 +136,7 @@ is something in it.
 **`complete: false` in `.dev/security-check.json` is the ORDINARY state on a
 developer's machine, and reading it as an alarm is one day of noise followed by
 a field nobody looks at again.** It is false whenever any rung skipped, and on a
-laptop several skip as a matter of course: the rung that compares this app
-against the published template wants the network, the rung that asks what a
+laptop several skip as a matter of course: the rung that asks what a
 stranger receives wants a deployed address, the signature rung wants an npm new
 enough for the registry's current signing keys, and the highest rungs want a tool
 — `gitleaks`, a container scanner — that the machine simply does not have and

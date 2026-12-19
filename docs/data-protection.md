@@ -1369,14 +1369,15 @@ Worth stating, because a privacy policy that claims less is easier to keep true:
 ## The setup surface
 
 Three tables behind `/api/setup`, the surface a developer's coding agent uses to
-set an environment up ([`setup-mcp.md`](setup-mcp.md)). Empty in every app that
-has not switched it on, which is the shipped state.
+set an environment up ([`setup-mcp.md`](setup-mcp.md)). The first two are empty in
+every app that has not switched it on, which is the shipped state; `setup_audit`
+also takes four acts from the admin area, below.
 
 | Table | What it holds | Kept |
 |---|---|---|
 | `setup_keys` | one row per key an operator minted: their id, the name they gave it, a SHA-256 of the secret and its first characters. **Never the secret** — it is shown once and is unrecoverable. Personal data because the name is theirs and the row names its owner | until revoked and deleted; a revoked key keeps its row so "which one did I revoke" has an answer |
 | `setup_confirmations` | a nonce per planned change: a token hash, which tool, and one hash of the call — the input, plus the SHA-256 of the uploaded bytes where the call carried a file. No content, no identifiers of members | expires in ~2 minutes; safe to prune at any age past that |
-| `setup_audit` | one append-only row per act: which key, which operator, which environment, which tool, which target, how many rows | **24 months**, by the daily job `prune-setup-audit` |
+| `setup_audit` | one append-only row per act: which key, which operator, which environment, which tool, which target, how many rows. Also written by the admin area for four acts — changing a role (`admin:set-role`) or an address (`admin:set-email`), creating or revoking a setup key (`admin:create-key`, `admin:revoke-key`) — and those fill it in an app that never switched the surface on | **24 months**, by the daily job `prune-setup-audit` |
 
 **`setup_audit` is the one to read carefully.** It records **identifiers and
 numbers, never the payload**: `target` is `member@example.com` or

@@ -105,7 +105,10 @@ export function createS3Store(settings: S3Settings): MediaStore {
       const response = await send("HEAD", key, undefined, undefined, undefined, signal);
       if (response.status === 404) return null;
       if (!response.ok) throw new Error(`media: HEAD ${key} failed (${response.status})`);
-      return { bytes: Number(response.headers.get("content-length") ?? 0) };
+      return {
+        bytes: Number(response.headers.get("content-length") ?? 0),
+        etag: response.headers.get("etag"),
+      };
     },
 
     async getBytes(key) {
@@ -130,7 +133,7 @@ export function createS3Store(settings: S3Settings): MediaStore {
       return new Uint8Array(await response.arrayBuffer()).slice(0, n);
     },
 
-    async copy(fromKey, toKey, contentType) {
+    async copy(fromKey, toKey, contentType, ifMatch) {
       // `CopyObject`: a PUT on the destination naming the source in a header.
       // The bytes never leave the provider, which is the whole point — see
       // `MediaStore.copy`.
@@ -142,6 +145,7 @@ export function createS3Store(settings: S3Settings): MediaStore {
       const response = await send("PUT", toKey, undefined, contentType, {
         "x-amz-copy-source": copySource(settings, fromKey),
         "x-amz-metadata-directive": "REPLACE",
+        ...(ifMatch ? { "x-amz-copy-source-if-match": ifMatch } : {}),
       });
       if (!response.ok) {
         throw new Error(

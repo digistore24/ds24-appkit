@@ -23,6 +23,7 @@ import { submissionFor, upsertSubmission } from "../lib/manage";
 import { MAX_SUBMISSION_CHARS, isUnlocked, submissionProblem } from "../rules";
 
 import { unitViewer } from "./viewer";
+import { readJsonBody } from "@/lib/request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -71,10 +72,11 @@ export async function POST(
   if (!g.ok) return g.response;
 
 
-  let body: unknown;
-  try {
-    body = ((await request.json()) as { body?: unknown }).body;
-  } catch {
+  // `MAX_SUBMISSION_CHARS` (20,000) at up to six bytes a character escaped, plus
+  // the envelope: no valid submission is refused here.
+  const read = await readJsonBody(request, 128 * 1024);
+  const body = read.ok ? (read.value as { body?: unknown } | null)?.body : undefined;
+  if (!read.ok) {
     return apiError("badRequest", 'Send a JSON body: { "body": "…" }.');
   }
   if (typeof body !== "string") {

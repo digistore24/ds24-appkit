@@ -164,6 +164,7 @@ describe("every credential-shaped function carries the guard", () => {
       "lib/email-change/manage.ts": [
         "pendingChangeFor",
         "requestEmailChange",
+        "changeByToken",
         "confirmEmailChange",
       ],
     };
@@ -190,5 +191,43 @@ describe("every credential-shaped function carries the guard", () => {
   it("both error catalogues carry the code, so a refusal has a sentence", () => {
     expect(CREDENTIAL_ERROR_CODES).toContain("notWhileImpersonating");
     expect(EMAIL_CHANGE_ERROR_CODES).toContain("notWhileImpersonating");
+  });
+});
+
+// ── The siblings found 2026-10-29: a credential that is not a credential ───
+//
+// Two more things outlive the thirty minutes and were written to no
+// impersonation record: a Bearer key for `/api/v1` minted on the member's
+// account, and the auto top-up being ARMED on the member's card (the spend
+// path already refused to trigger one — `lib/tokens/spend.ts`). Both refuse
+// now, and both are asserted the structural way: the source is read, the refusal
+// is found in the body of exactly that function, and it comes before the first
+// write. The key's half lives in its module
+// (`modules/api/impersonation-guard.test.ts`): the core names no module, and
+// naming this one here turned the suite red in every app that installed it.
+describe("the action that arms a card refuses under an impersonation too", () => {
+  const ACTIONS = [
+    {
+      file: "app/dashboard/billing/actions.ts",
+      fn: "enableAutoReloadAction",
+      refusal: /errors\("notWhileImpersonating"\)/,
+      write: /setAutoReloadEnabled\(/,
+    },
+  ];
+
+  it.each(ACTIONS)("$fn refuses while impersonating, before it writes", ({ file, fn, refusal, write }) => {
+    const source = read(file);
+    const start = source.indexOf(`export async function ${fn}(`);
+    expect(start, `${fn} not found in ${file}`).toBeGreaterThan(-1);
+    const next = source.indexOf("\nexport ", start + 1);
+    const body = source.slice(start, next === -1 ? undefined : next);
+
+    const guard = body.search(/session\.user\.impersonation/);
+    const refuse = body.search(refusal);
+    const writes = body.search(write);
+    expect(guard, `${fn}: no impersonation check`).toBeGreaterThan(-1);
+    expect(refuse, `${fn}: the check does not refuse`).toBeGreaterThan(-1);
+    expect(writes, `${fn}: the write it guards has moved — update this test`).toBeGreaterThan(-1);
+    expect(guard, `${fn}: the guard runs after the write`).toBeLessThan(writes);
   });
 });

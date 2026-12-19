@@ -34,10 +34,21 @@
 // `--no-verify` says. What this hook prevents is the OTHER thing — a commit
 // made on red because nobody ran the tests.
 import { existsSync } from "node:fs";
-import { runNpm } from "../lib/proc.mjs";
+import { runNpm, runScript } from "../lib/proc.mjs";
 
 /** The two checks, in the order `node run.mjs test` runs them: cheapest first. */
 const CHECKS = ["typecheck", "test"];
+
+/**
+ * Before either: the two rungs of `security-check` that read what git is about
+ * to publish — `secrets` (the index and the staged blobs, so a `.env` that was
+ * `git add`ed is CRITICAL here and nowhere later) and `invisible-text`
+ * (bidirectional overrides and zero-width characters, the ones a reviewer
+ * cannot see). Both are offline and answer in under a second; the rest of the
+ * ladder asks the network and stays out of every gate on purpose
+ * (`run.mjs` → `security-check`).
+ */
+const SECURITY_RUNGS = "secrets,invisible-text";
 
 if (!existsSync("node_modules")) {
   console.error(
@@ -56,7 +67,27 @@ if (!existsSync("node_modules")) {
   process.exit(1);
 }
 
-console.log("→ Checking before the commit: typecheck + tests (a few seconds).");
+console.log("→ Checking before the commit: secrets, typecheck + tests (a few seconds).");
+
+{
+  const code = await runScript("scripts/security/check.mjs", ["--only", SECURITY_RUNGS]);
+  if (code !== 0) {
+    console.error(
+      [
+        "",
+        "✗ A secret or an invisible character is about to be committed — the commit was NOT made.",
+        "",
+        "  The lines above say which file. A value that lands in a commit is in every",
+        "  clone for ever, so the fix is to take it out of the file (and out of the",
+        "  index: `git rm --cached <file>`), never to commit and delete it later.",
+        "",
+        "  Deliberate, and you have read the finding:  git commit --no-verify",
+        "",
+      ].join("\n"),
+    );
+    process.exit(code);
+  }
+}
 
 for (const check of CHECKS) {
   const code = await runNpm(["run", check]);

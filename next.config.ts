@@ -265,6 +265,12 @@ const nextConfig: NextConfig = {
   // of refusal to somewhere that can say why.
   experimental: {
     serverActions: { bodySizeLimit: "10mb" },
+    // Off, because its default does two things to a start under a coding agent:
+    // the first reminder STOPS `next dev`, so `node run.mjs start` reports an app
+    // that does not answer, and it writes a block into AGENTS.md — a changed file
+    // in a project nobody has touched. Known advisories are asked by `node run.mjs
+    // security-check` and by the job `check-advisories`.
+    agentUpgrade: false,
   },
 
   // Runs directly with `npm run start` (next start) on all four hosts in

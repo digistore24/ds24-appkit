@@ -27,7 +27,7 @@
 // which `docs/visuals.md` says plainly rather than letting a developer conclude
 // from a working DEV setup that production will behave the same.
 import { mkdir, open, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, resolve, sep } from "node:path";
 
 import type { MediaStore } from "./store";
 
@@ -80,7 +80,7 @@ export function createLocalStore(root: string): MediaStore {
       const target = pathFor(key);
       try {
         const info = await stat(target);
-        return { bytes: info.size };
+        return { bytes: info.size, etag: null };
       } catch {
         return null;
       }
@@ -146,9 +146,4 @@ export function createLocalStore(root: string): MediaStore {
       return null;
     },
   };
-}
-
-/** For the check command's message, and for the local delivery route. */
-export function localPathFor(root: string, key: string): string {
-  return join(resolve(root), key);
 }

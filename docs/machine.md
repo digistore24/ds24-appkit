@@ -80,6 +80,13 @@ preview of a running app, use that. The honest sentence is *"I cannot show it to
 you from here yet"* — followed by the plan to put it somewhere they can reach,
 which is the skill `setup-hosting`.
 
+**The app listens on that machine only** (`127.0.0.1`), so another computer, a
+phone on the same Wi-Fi or the host of a container cannot open it by address
+either. Port forwarding (`ssh -L 3000:localhost:3000`, or what the editor
+offers) reaches it. `node run.mjs start --lan` opens it to the whole network
+instead — for a network the person trusts, because the development sign-in and
+error pages with source code are behind that address.
+
 The one that is not a matter of wording: **`node run.mjs ds24-tunnel` publishes
 the IPN route of the machine it runs on** — that route and nothing else, a gate
 on the machine refuses every other path. Where that is not the machine the

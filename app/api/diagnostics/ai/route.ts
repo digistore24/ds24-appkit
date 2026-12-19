@@ -59,6 +59,7 @@ import { TASKS, kindOfTask } from "@/lib/ai/task-rules.mjs";
 import { guardDiagnostics } from "@/lib/diagnostics/guard";
 import { isLimited, record } from "@/lib/rate-limit";
 import { callerKey } from "@/lib/setup/rules";
+import { readJsonBody } from "@/lib/request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -113,8 +114,8 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: "rateLimited" }, { status: 429 });
   }
 
-  const body = await request.json().catch(() => null);
-  const chosen = taskFrom(body);
+  const read = await readJsonBody(request, 4 * 1024);
+  const chosen = taskFrom(read.ok ? read.value : null);
   if ("error" in chosen) return Response.json(chosen, { status: 400 });
 
   const { task } = chosen;

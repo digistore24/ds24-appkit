@@ -4,7 +4,7 @@
      scripts/api-map.test.ts compares this file with what the generator
      produces, and a hand edit is undone by the next run. -->
 
-_51 files, 228 exported functions, 46 tables. Regenerate
+_51 files, 231 exported functions, 46 tables. Regenerate
 with `node run.mjs api-map` after adding an export or a table; the suite says so
 when it is behind._
 
@@ -259,7 +259,7 @@ tests — `docs/ux.md` owns each, this is where they are needed:
 
 ## lib/digistore/payment-event.ts
 
-- `onPaymentEvent(body: IpnParams): Promise<void>`
+- `onPaymentEvent(body: IpnParams): Promise<void>` — Applies one verified event.
 
 ## lib/digistore/purchase-notice.ts
 
@@ -286,6 +286,7 @@ tests — `docs/ux.md` owns each, this is where they are needed:
 
 - `pendingChangeFor(userId: string): Promise<PendingChange | null>` — The change this Member is waiting on, if any.
 - `requestEmailChange(userId: string, rawEmail: unknown, opts: { impersonating: boolean }): Promise<{ newEmail: string; token: string; expiresAt: Date }>` — Records that this Member would like to move to `rawEmail`, and returns the token to mail there.
+- `changeByToken(rawToken: string): Promise<{ newEmail: string; alreadyDone: boolean }>` — What a mailed link is about, for the page that asks.
 - `confirmEmailChange(rawToken: string): Promise<ConfirmResult>` — Moves the account, for whoever proves they can read mail at the new address.
 
 ## lib/email.ts
@@ -412,11 +413,13 @@ tests — `docs/ux.md` owns each, this is where they are needed:
 - `getOrCreateTokenAccount(memberId: string)` — Creates an (empty) account if needed and returns it.
 - `consumeTokens(args: { memberId: string; amount: number; note?: string; now?: Date }): Promise<number>` — Subtracts tokens (consumption).
 - `creditTokens(args: { memberId: string; credits: number; ds24OrderId: string; note?: string; releaseReloadLock?: boolean; releaseLockedAt?: Date | null; origin?: string | null; linkPurchaseId?: string; now?: Date }): Promise<{ credited: boolean; balance: number }>` — Credits tokens after a confirmed payment.
+- `reverseTokenCredit(args: { ds24OrderId: string; reason: "refunded" | "chargeback"; now?: Date }): Promise<{ reversed: boolean; memberId: string | null; debited: number; shortfall: number; balance: number }>` — Takes a booked credit back after the money went back — a refund or a chargeback on the order that paid for it.
 - `adjustTokens(args: { actor: Actor; memberId: string; amount: unknown; reason: unknown; now?: Date }): Promise<{ balance: number; delta: number }>` — The Operator corrects a balance by hand (story 3.2).
 - `claimReloadSlot(memberId: string, now: Date = new Date(), timeoutHours: number = RELOAD_LOCK_TIMEOUT_HOURS, attemptLimit: number = RELOAD_ATTEMPT_LIMIT): Promise<boolean>` — Atomically tries to take the auto-reload slot (lock).
 - `releaseReloadSlot(accountId: string, lockedAt: Date, now: Date = new Date()): Promise<void>` — Releases the reload lock — but only the one WE set.
 - `setAutoReload(args: { memberId: string; enabled: boolean; threshold: number; packageKey: string | null; ds24PurchaseId: string | null; now?: Date }): Promise<void>` — Sets an account's auto-reload settings.
-- `disarmAutoReload(args: { memberId: string; clearMandate?: boolean; onlyForPurchaseId?: string; now?: Date }): Promise<boolean>` — Stops unattended charging for one account, and forgets the mandate when the mandate itself is what went wrong.
+- `disarmAutoReload(args: { memberId: string; now?: Date }): Promise<boolean>` — Stops unattended charging for one account.
+- `disarmReversedMandate(ds24PurchaseId: string, now: Date = new Date()): Promise<boolean>` — The refund half of the pair described above: the purchase the mandate points at was reversed, so the mandate goes as well.
 - `setAutoReloadEnabled(args: { memberId: string; enabled: boolean; now?: Date }): Promise<boolean>` — Flips ONLY the on/off switch, leaving threshold, package and mandate alone.
 - `autoReloadIfNeeded(args: { memberId: string; apiKey: string; now?: Date; bill?: (apiKey: string, a: BillOnDemandArgs) => Promise<unknown> }): Promise<AutoReloadResult>` — Checks an account and starts an auto top-up if needed: take the lock → createBillingOnDemand against the stored order id (which the API t…
 

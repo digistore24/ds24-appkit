@@ -127,6 +127,14 @@ export async function createApiKeyAction(
   try {
     const session = await requireActiveUser();
 
+    // 🚨 Not while impersonating, and before anything is read. The operator is
+    // signed in AS the member here (`session.user.id` is the member's), so a
+    // key minted now is a credential on the member's account that survives
+    // the thirty-minute window and is written to no impersonation record —
+    // the class `lib/credentials/manage.ts` refuses for passwords and
+    // addresses. `revokeApiKeyAction` stays open: it only takes away.
+    if (session.user.impersonation) throw new ApiKeyError("notWhileImpersonating");
+
     const refusal = await refusalToMint(session.user.id);
     if (refusal) throw new ApiKeyError(refusal);
 

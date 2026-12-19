@@ -88,3 +88,52 @@ export const acceptedIds = () => new Set(Object.keys(ACCEPTED_ADVISORIES));
 
 /** The reason an id was accepted, or "" — never a thrown error over a lookup. */
 export const acceptedReason = (id) => ACCEPTED_ADVISORIES[id]?.reason ?? "";
+
+// ── Deprecations decided about by name ──────────────────────────────────────
+//
+// The `registry` rung reports a package whose publisher marked the installed
+// version deprecated — ⚠️ MEDIUM, because unmaintained is where a hole stays
+// unfixed. Its own fix line says "staying is a legitimate decision; make it
+// deliberately". This is where that decision is written down, so that a
+// deprecation this app has judged is printed under ✅ and never counted, the
+// way an accepted advisory is — and so that a customer's first
+// `node run.mjs security-check` does not open with a MEDIUM the template
+// itself already answered.
+//
+// Same rules as the advisories above: `scope: "dev"` is the only honest scope
+// (a deprecated package that SHIPS gets replaced, not accepted), the reason
+// names the day the entry expires, and nothing may assert how many entries
+// are here. Keyed on the package NAME (`deprecated:<name>`, the id the rung
+// puts on the finding), because the decision is about the package and a patch
+// release must not re-open it.
+
+/**
+ * @typedef {object} AcceptedDeprecation
+ * @property {"dev"} scope    see above
+ * @property {string} reason  why staying is the decision, and what ends it
+ *
+ * @type {Record<string, AcceptedDeprecation>}
+ */
+export const ACCEPTED_DEPRECATIONS = {
+  "deprecated:eslint": {
+    scope: "dev",
+    reason:
+      "eslint 9 is marked deprecated by its publisher (\"no longer supported\"), and " +
+      "moving to 10 is refused on purpose, measured rather than assumed: the three " +
+      "plugins eslint-config-next brings — eslint-plugin-react, -jsx-a11y and -import — " +
+      "admit ESLint 9 at most, so eslint@10 prints three ERESOLVE blocks on a " +
+      "customer's first install, which is the exact noise `make deploy-local-check` " +
+      "exists to catch. It is a devDependency: nothing a visitor loads runs it, and " +
+      "`npm audit --omit=dev --audit-level=high` is asked separately with no " +
+      "allowance. The expiry is measured, not dated: `scripts/deps.test.ts` " +
+      "section 7 goes red the day all three plugins admit 10 — that day eslint moves " +
+      "to ^10 and this entry goes with it, together with the eslint@9 row in " +
+      "docs/troubleshooting.md → What the first install prints.",
+  },
+};
+
+/** The ids alone — what the registry rung hands to `partitionAccepted()`. */
+export const acceptedDeprecationIds = () => new Set(Object.keys(ACCEPTED_DEPRECATIONS));
+
+/** The reason a deprecation was accepted, or "" — never a thrown error over a lookup. */
+export const acceptedDeprecationReason = (id) => ACCEPTED_DEPRECATIONS[id]?.reason ?? "";

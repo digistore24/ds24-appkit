@@ -668,6 +668,9 @@
   },
   "confirmEmail": {
     "title": "Confirm your email address",
+    "askTitle": "Move the account to this address?",
+    "askBody": "An account is about to be moved to {email}. Only confirm if you asked for this yourself. Purchases you made with this address will then belong to that account. If it was not you, just close this page and nothing will happen.",
+    "ctaConfirm": "Yes, confirm address",
     "successTitle": "Address changed",
     "successBody": "Your account is now reachable at {email}. Sign-in links go there from now on.",
     "alreadyBody": "This change was already confirmed — your account is reachable at {email}. There is nothing left to do.",

@@ -19,7 +19,7 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 const remove = vi.fn<(key: string) => Promise<void>>();
-const head = vi.fn<(key: string) => Promise<{ bytes: number } | null>>();
+const head = vi.fn<(key: string) => Promise<{ bytes: number; etag?: string } | null>>();
 const firstBytes = vi.fn<(key: string, n: number) => Promise<Uint8Array | null>>();
 const createUploadUrl = vi.fn<(key: string, seconds: number) => string | null>();
 const copy = vi.fn<(from: string, to: string, contentType: string) => Promise<void>>();
@@ -150,7 +150,7 @@ beforeEach(() => {
   createUploadUrl.mockReturnValue("https://bucket.example/pending/2026/08/ticket-1.mp4?X-Amz-…");
   selectRows.mockResolvedValue([TICKET]);
   claimRows.mockResolvedValue([{ id: TICKET.id }]);
-  head.mockResolvedValue({ bytes: 900_000_000 });
+  head.mockResolvedValue({ bytes: 900_000_000, etag: '"measured"' });
   firstBytes.mockResolvedValue(MP4);
   copy.mockResolvedValue(undefined);
   // `clearAllMocks()` clears calls, not implementations — a `mockRejectedValue`
@@ -305,7 +305,13 @@ describe("confirming what landed", () => {
     await confirmUpload({ ...SLOT, ticketId: "ticket-1", memberId: "alice", role: "owner" });
 
     const values = insertedValues.mock.calls[0]![0] as Record<string, unknown>;
-    expect(copy).toHaveBeenCalledWith(TICKET.storageKey, values.storageKey, "video/mp4");
+    expect(copy).toHaveBeenCalledWith(
+      TICKET.storageKey,
+      values.storageKey,
+      "video/mp4",
+      // …and only while it is still the object that was measured.
+      '"measured"',
+    );
     // And the staging object goes, best effort, once the row exists.
     expect(remove).toHaveBeenCalledWith(TICKET.storageKey);
   });
@@ -460,7 +466,7 @@ describe("confirming what landed", () => {
     ).rejects.toMatchObject({ code: "uploadTicketInvalid" });
 
     vi.clearAllMocks();
-    head.mockResolvedValue({ bytes: 900_000_000 });
+    head.mockResolvedValue({ bytes: 900_000_000, etag: '"measured"' });
     firstBytes.mockResolvedValue(MP4);
     copy.mockResolvedValue(undefined);
     remove.mockResolvedValue(undefined);

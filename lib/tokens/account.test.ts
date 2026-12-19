@@ -23,9 +23,10 @@
 // real database — `scripts/deploy-ipn.mjs` replays a payment twice against
 // one, and asserts the balance moved once.
 import { getTableColumns } from "drizzle-orm";
+import { getTableConfig } from "drizzle-orm/pg-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { tokenAccounts } from "@/db/schema";
+import { tokenAccounts, tokenLedger } from "@/db/schema";
 
 interface Captured {
   sql: string;
@@ -41,12 +42,18 @@ vi.mock("@/db", async () => {
     account: [] as unknown[][],
     /** What the ledger INSERT … RETURNING hands back — `[]` is "conflict, nothing inserted". */
     ledgerInserted: [["ledger-1"]] as unknown[][],
+    /** `reverseTokenCredit`: the order's `topup` row as `[accountId, amount]`, and its `refund` row. */
+    ledgerTopup: [] as unknown[][],
+    ledgerRefund: [] as unknown[][],
   };
   const db = drizzle(
     async (sql: string, params: unknown[]) => {
       captured.push({ sql, params });
       const q = sql.toLowerCase();
       if (q.startsWith('insert into "token_ledger"')) return { rows: state.ledgerInserted };
+      if (q.includes('from "token_ledger"')) {
+        return { rows: params.includes("refund") ? state.ledgerRefund : state.ledgerTopup };
+      }
       if (q.includes('from "token_accounts"')) return { rows: state.account };
       return { rows: [] };
     },
@@ -65,12 +72,21 @@ vi.mock("@/lib/billing-mode", () => ({ sellsTokens: vi.fn(() => true) }));
 import * as dbModule from "@/db";
 import { sellsTokens } from "@/lib/billing-mode";
 
-import { InsufficientTokensError, adjustTokens, consumeTokens, creditTokens } from "./account";
+import {
+  InsufficientTokensError,
+  adjustTokens,
+  consumeTokens,
+  creditTokens,
+  disarmReversedMandate,
+  reverseTokenCredit,
+} from "./account";
 import { TokenError } from "./rules";
 
 interface State {
   account: unknown[][];
   ledgerInserted: unknown[][];
+  ledgerTopup: unknown[][];
+  ledgerRefund: unknown[][];
 }
 
 const captured = (dbModule as unknown as { __captured: Captured[] }).__captured;
@@ -124,7 +140,98 @@ beforeEach(() => {
   captured.length = 0;
   state.account = [account()];
   state.ledgerInserted = [["ledger-1"]];
+  state.ledgerTopup = [];
+  state.ledgerRefund = [];
   vi.mocked(sellsTokens).mockReturnValue(true);
+});
+
+describe("reverseTokenCredit — a refund takes the tokens back, once", () => {
+  const ORDER = "ORDER-77";
+  const reverse = () => reverseTokenCredit({ ds24OrderId: ORDER, reason: "refunded", now: NOW });
+  /** The `topup` row the purchase left behind: which account, how much. */
+  const credited = (amount = 40) => {
+    state.ledgerTopup = [["acct-1", amount]];
+  };
+  const wrote = () => statements().some((q) => q.startsWith("insert") || q.startsWith("update"));
+
+  it("🚨 locks the account the LEDGER names, and looks for an earlier refund inside that lock", async () => {
+    credited();
+    await reverse();
+    const s = statements();
+    const lock = s.findIndex((q) => q.includes('from "token_accounts"') && q.includes("for update"));
+    expect(lock).toBeGreaterThan(-1);
+    // By account id out of the top-up row — never by a member somebody named.
+    expect(captured[lock]!.params).toContain("acct-1");
+    const refundLookup = captured.findIndex(
+      (c) => c.sql.includes('from "token_ledger"') && c.params.includes("refund"),
+    );
+    expect(refundLookup).toBeGreaterThan(lock);
+    expect(captured[refundLookup]!.params).toContain(ORDER);
+  });
+
+  it("books a negative refund row for the full credit and moves the balance down", async () => {
+    credited();
+    expect(await reverse()).toEqual({
+      reversed: true,
+      memberId: "member-1",
+      debited: 40,
+      shortfall: 0,
+      balance: 60,
+    });
+    const insert = only('insert into "token_ledger"');
+    expect(insert.params).toEqual(expect.arrayContaining(["refund", -40, 60, ORDER]));
+    expect(only('update "token_accounts"').params).toContain(60);
+  });
+
+  it("🚨 is capped at the balance — tokens already spent are a shortfall, never a negative balance", async () => {
+    state.account = [account({ balance: 15 })];
+    credited();
+    expect(await reverse()).toMatchObject({ reversed: true, debited: 15, shortfall: 25, balance: 0 });
+    const insert = only('insert into "token_ledger"');
+    expect(insert.params).toContain(-15);
+    expect(insert.params.some((p) => typeof p === "string" && p.includes("25"))).toBe(true);
+  });
+
+  it("🚨 a redelivered refund books NOTHING — the refund row is already there", async () => {
+    credited();
+    state.ledgerRefund = [["ledger-9"]];
+    expect(await reverse()).toMatchObject({ reversed: false, debited: 0, balance: 100 });
+    expect(wrote()).toBe(false);
+  });
+
+  it("debits the account of a deleted member, and says nobody's name", async () => {
+    state.account = [account({ memberId: null })];
+    credited();
+    expect(await reverse()).toMatchObject({ reversed: true, memberId: null, debited: 40 });
+  });
+
+  it("an order that never credited anything is nothing to reverse, before any lock", async () => {
+    expect((await reverse()).reversed).toBe(false);
+    expect(statements().some((q) => q.includes("for update"))).toBe(false);
+    expect(wrote()).toBe(false);
+  });
+});
+
+describe("the ledger's unique key", () => {
+  it("🚨 has the TYPE in it, or Postgres refuses every refund row", () => {
+    // Everything above runs against a captured query builder, which accepts any
+    // insert. Without `type` the refund collided with the top-up it reverses,
+    // and this suite was green over it for seven weeks.
+    const key = getTableConfig(tokenLedger).uniqueConstraints.map((u) =>
+      u.columns.map((c) => c.name),
+    );
+    expect(key).toEqual([["account_id", "ds24_order_id", "type"]]);
+  });
+});
+
+describe("disarmReversedMandate — the mandate is found by the purchase", () => {
+  it("switches off and forgets the mandate, without needing a member", async () => {
+    await disarmReversedMandate("ORDER-77", NOW);
+    const update = only('update "token_accounts"');
+    expect(update.sql).toMatch(/where "token_accounts"\."ds24_purchase_id" = /);
+    expect(update.params).toContain("ORDER-77");
+    expect(update.params).toContain(false);
+  });
 });
 
 describe("creditTokens — a payment books once", () => {

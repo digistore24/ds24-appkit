@@ -79,6 +79,40 @@ describe("🚨 the role a guard believes comes from the database", () => {
     expect(state).toHaveBeenCalledWith("member-1");
   });
 
+  describe("🚨 during an impersonation the OPERATOR is re-asked as well", () => {
+    const impersonating = () => {
+      const base = signedInAs("member");
+      return {
+        ...base,
+        user: {
+          ...base.user,
+          impersonation: { id: "imp-1", operatorId: "owner-1", operatorEmail: null, memberEmail: null, expiresAt: 0 },
+        },
+      };
+    };
+    const operatorIs = (operator: { blocked: boolean; role: string | null }) =>
+      state.mockImplementation(async (id: string) =>
+        id === "owner-1" ? operator : { blocked: false, role: "member" },
+      );
+
+    it("goes on while they are an unblocked owner", async () => {
+      session.mockResolvedValue(impersonating());
+      operatorIs({ blocked: false, role: "owner" });
+      const current = await currentActiveUser();
+      expect(current.state === "active" && current.session.user.role).toBe("member");
+    });
+
+    it.each([
+      ["blocked", { blocked: true, role: "owner" }],
+      ["no longer an owner", { blocked: false, role: "moderator" }],
+      ["deleted", { blocked: true, role: null }],
+    ])("ends when they are %s", async (_why, operator) => {
+      session.mockResolvedValue(impersonating());
+      operatorIs(operator);
+      expect((await currentActiveUser()).state).toBe("blocked");
+    });
+  });
+
   it("still refuses a blocked account before it looks at any role", async () => {
     session.mockResolvedValue(signedInAs("owner"));
     state.mockResolvedValue({ blocked: true, role: "owner" });

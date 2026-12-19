@@ -23,6 +23,7 @@ import { apiError, apiJson, type ApiErrorCode } from "@/modules/api/api/rules";
 import { isCommunityEnabled } from "@/modules/community/lib/config";
 import { addPost } from "@/modules/community/lib/manage";
 import { CommunityError } from "@/modules/community/lib/rules";
+import { readJsonBody } from "@/lib/request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -71,10 +72,11 @@ export async function POST(
     return apiError("notFound", "This app has no community.");
   }
 
-  let content: unknown;
-  try {
-    content = ((await request.json()) as { content?: unknown }).content;
-  } catch {
+  // `MAX_POST_LENGTH` (10,000) at up to six bytes a character escaped, plus the
+  // envelope: no valid post is refused here.
+  const read = await readJsonBody(request, 64 * 1024);
+  const content = read.ok ? (read.value as { content?: unknown } | null)?.content : undefined;
+  if (!read.ok) {
     return apiError("badRequest", 'Send a JSON body: { "content": "…" }.');
   }
 

@@ -89,6 +89,15 @@ describe("the action around the primitive", () => {
     expect(source.indexOf("recordSubmission(")).toBeLessThan(source.indexOf("spendTokens("));
   });
 
+  it("🚨 hands out no verdict for a delivery that was not recorded", () => {
+    // Ten parallel answers, one counted: a verdict on the other nine is an
+    // attempt limit that does not limit anything.
+    const refusal = source.indexOf("if (!outcome.recorded) {");
+    expect(refusal).toBeGreaterThan(-1);
+    expect(refusal).toBeLessThan(source.indexOf("feedback: outcome.verdict.feedback"));
+    expect(source.slice(refusal, source.indexOf("}", refusal))).not.toContain("verdict");
+  });
+
   it("is a server action, not a route", () => {
     expect(source.startsWith('"use server"')).toBe(true);
   });

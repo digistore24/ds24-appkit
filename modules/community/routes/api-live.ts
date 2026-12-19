@@ -29,6 +29,7 @@ import { apiError, apiJson } from "@/modules/api/api/rules";
 import { isCommunityEnabled } from "@/modules/community/lib/config";
 import { liveAnswerFor, type LiveScope, type LiveScopeAnswer } from "@/modules/community/lib/manage";
 import { wirePost } from "../lib/wire";
+import { readJsonBody } from "@/lib/request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -82,14 +83,10 @@ export async function POST(request: Request): Promise<Response> {
     return apiError("notFound", "This app has no community.");
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return apiError("badRequest", 'Send a JSON body: { "scopes": [ … ] }.');
-  }
+  const read = await readJsonBody(request, 8 * 1024);
+  if (!read.ok) return apiError("badRequest", 'Send a JSON body: { "scopes": [ … ] }.');
 
-  const raw = (body as { scopes?: unknown } | null)?.scopes;
+  const raw = (read.value as { scopes?: unknown } | null)?.scopes;
   if (!Array.isArray(raw)) {
     return apiError("badRequest", '"scopes" must be an array.');
   }

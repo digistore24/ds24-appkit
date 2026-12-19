@@ -100,6 +100,9 @@ export interface AcceptUploadInput extends MediaSlot {
   onlyMimes?: readonly string[];
 }
 
+/** Same bound as the setup surface's `alt` field; nothing reads out more than this. */
+const MAX_ALT_LENGTH = 500;
+
 /**
  * Take an upload in, or refuse it.
  *
@@ -145,7 +148,7 @@ export async function acceptUpload(input: AcceptUploadInput): Promise<MediaRow> 
     throw new MediaError("typeNotAllowed");
   }
 
-  const alt = input.alt?.trim() || null;
+  const alt = input.alt?.trim().slice(0, MAX_ALT_LENGTH) || null;
   if (needsAlt(kind) && !alt) throw new MediaError("altRequired");
 
   const visibility: MediaVisibility = input.visibility ?? "owner";
@@ -508,7 +511,9 @@ export async function createUploadTicket(
     category: input.category,
     kind,
     claimedMime: claimed,
-    filename: input.filename,
+    // Cleaned and bounded on the way in, not only when the row is written: a
+    // ticket that is never confirmed keeps this column until it is swept.
+    filename: input.filename ? safeFilename(input.filename, extensionFor(claimed)) : null,
     visibility,
     planKeys,
     expiresAt,
@@ -679,7 +684,10 @@ export async function confirmUpload(
   try {
     // Bytes first, row second — the ordering rule at the top of this file. The
     // copy runs inside the provider; nothing passes through this process.
-    await store.copy(ticket.storageKey, key, mime);
+    //
+    // 🚨 Bound to the object that was measured: the presigned address is still
+    // live, and what it holds by now may not be what was checked above.
+    await store.copy(ticket.storageKey, key, mime, head.etag);
   } catch (error) {
     // Nothing reached the delivery key, so this ticket has cost the member
     // nothing yet — hand it back rather than making a bucket hiccup an upload

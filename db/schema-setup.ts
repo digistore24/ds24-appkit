@@ -127,7 +127,11 @@ export const setupConfirmations = pgTable(
 );
 
 /**
- * Every setup act, once, append-only.
+ * Every setup act, once, append-only — and four of an Operator's own clicks.
+ *
+ * The four are `admin:set-role`, `admin:set-email`, `admin:create-key` and
+ * `admin:revoke-key` (`recordAdminAct()`, `key_id` NULL): the acts in the admin
+ * area that decide who may get in.
  *
  * Append-only in the sense that matters: **nothing that writes an act ever
  * rewrites one.** There are exactly TWO other writers in this application, both

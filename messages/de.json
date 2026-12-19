@@ -668,6 +668,9 @@
   },
   "confirmEmail": {
     "title": "E-Mail-Adresse bestätigen",
+    "askTitle": "Konto auf diese Adresse umziehen?",
+    "askBody": "Ein Konto soll künftig unter {email} laufen. Bestätige das nur, wenn du es selbst angefordert hast. Käufe, die du mit dieser Adresse gemacht hast, gehören danach zu diesem Konto. Warst du das nicht, schließe diese Seite einfach; dann passiert nichts.",
+    "ctaConfirm": "Ja, Adresse bestätigen",
     "successTitle": "Adresse geändert",
     "successBody": "Dein Konto ist ab sofort unter {email} erreichbar. Anmelde-Links gehen von jetzt an dorthin.",
     "alreadyBody": "Diese Änderung war schon bestätigt — dein Konto ist bereits unter {email} erreichbar. Du musst nichts weiter tun.",

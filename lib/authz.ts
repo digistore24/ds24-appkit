@@ -70,6 +70,16 @@ export async function currentActiveUser(): Promise<ActiveUser> {
   const account = await accountState(session.user.id);
   if (account.blocked) return { state: "blocked" };
 
+  // 🚨 During an impersonation there are two accounts, and the check above asked
+  // about the MEMBER's. The person at the keyboard is the Operator, and somebody
+  // who was blocked or lost `owner` a minute ago must not keep a customer's
+  // account for the rest of the half hour.
+  const { impersonation } = session.user;
+  if (impersonation) {
+    const operator = await accountState(impersonation.operatorId);
+    if (operator.blocked || !isOwner(operator.role)) return { state: "blocked" };
+  }
+
   // 🚨 The role comes back from the DATABASE, and the session every caller gets
   // carries THAT one rather than the token's.
   //

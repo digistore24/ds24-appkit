@@ -34,6 +34,23 @@ describe("what must not survive", () => {
     expect(out).toBe("  authorization: Bearer <secret>");
   });
 
+  it("takes the secret out of a mailed link, and keeps which link it was", () => {
+    expect(redactLine("GET /account/confirm-email?token=Ab3-xY_9zQ 500")).toBe(
+      "GET /account/confirm-email?token=<secret> 500",
+    );
+    expect(redactLine("/api/auth/callback/email?callbackUrl=%2Fdashboard&token=abc&email=a%40b.de")).toBe(
+      "/api/auth/callback/email?callbackUrl=%2Fdashboard&token=<secret>&email=<secret>",
+    );
+  });
+
+  it("takes a JWT out wherever it stands", () => {
+    expect(redactLine("cookie eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln rejected")).toBe(
+      "cookie <secret> rejected",
+    );
+    // Five parts: the encrypted kind Auth.js uses for the session cookie.
+    expect(redactLine("eyJhbGciOiJkaXIifQ..aXY.Y2lwaGVy.dGFn x")).toBe("<secret> x");
+  });
+
   it("takes this app's own key prefixes out", () => {
     expect(redactLine("key=ds24api_AbC-123_xyz")).toBe("key=<secret>");
     expect(redactLine("key=ds24setup_AbC-123_xyz")).toBe("key=<secret>");

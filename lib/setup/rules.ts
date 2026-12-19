@@ -239,6 +239,14 @@ export function bearerFrom(header: string | null): string | null {
  * of those, and everything further left is theirs to invent. Default 1 (one
  * trusted proxy). Per host in `docs/DEPLOY.md`.
  *
+ * ⚠️ "Entries the infrastructure put there" is NOT "proxies in front of the
+ * app". Fly appends the client AND its own address, so one Fly proxy is one
+ * hop and the default is right there. nginx, Caddy and Traefik append the
+ * client ONLY (`proxy_add_x_forwarded_for`), so behind one of those the real
+ * client is the rightmost entry and the right value is 0 — with the default
+ * of 1 the meter would read the entry the caller wrote. `docs/DEPLOY.md` has
+ * the row and the five-minute measurement that settles it for any host.
+ *
  * ⚠️ **It stays a meter, not an authentication.** Even read correctly this
  * withholds and never grants — `lib/auth/password-login.ts` makes that argument
  * and it still holds. What the fix buys is that the meter cannot be stepped

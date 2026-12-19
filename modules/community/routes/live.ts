@@ -47,6 +47,7 @@ import { isCommunityEnabled } from "@/modules/community/lib/config";
 import { dmActorFrom } from "@/modules/community/lib/dm-actor";
 import { liveAnswerFor, type LiveScope, type LiveScopeAnswer } from "@/modules/community/lib/manage";
 import { wirePost } from "../lib/wire";
+import { readJsonBody } from "@/lib/request-body";
 
 // Sessions, the database and the entitlements seam — none of it runs on the
 // edge, and every answer is per-viewer by construction.
@@ -133,12 +134,13 @@ export async function POST(request: Request): Promise<Response> {
   //     private channel disappears.
   const dmActor = dmActorFrom(current.session);
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json({ error: "badRequest" }, { status: 400 });
+  // Through a ceiling: ten scopes of a few dozen bytes each, and a body that
+  // will not fit is refused before it is buffered (`lib/request-body.ts`).
+  const read = await readJsonBody(request, 8 * 1024);
+  if (!read.ok) {
+    return Response.json({ error: "badRequest" }, { status: read.reason === "tooLarge" ? 413 : 400 });
   }
+  const body = read.value;
 
   const raw = (body as { scopes?: unknown } | null)?.scopes;
   if (!Array.isArray(raw)) {

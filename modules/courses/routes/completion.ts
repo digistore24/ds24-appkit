@@ -20,6 +20,7 @@ import { setCompleted } from "../lib/manage";
 import { isUnlocked } from "../rules";
 
 import { unitViewer } from "./viewer";
+import { readJsonBody } from "@/lib/request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,10 +35,9 @@ export async function POST(
 
   // `{ "done": true }`, and `done` is required rather than defaulted: a client
   // that meant to un-tick and sent a malformed body must not tick instead.
-  let done: unknown;
-  try {
-    done = ((await request.json()) as { done?: unknown }).done;
-  } catch {
+  const read = await readJsonBody(request, 1024);
+  const done = read.ok ? (read.value as { done?: unknown } | null)?.done : undefined;
+  if (!read.ok) {
     return apiError("badRequest", 'Send a JSON body: { "done": true } or { "done": false }.');
   }
   if (typeof done !== "boolean") {

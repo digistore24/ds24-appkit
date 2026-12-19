@@ -22,7 +22,7 @@ import { newSetupKey, setupKeyPrefixOf } from "./key.mjs";
 import { and, desc, eq, gt, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { setupAudit, setupConfirmations, setupKeys, users } from "@/db/schema";
-import type { AppEnv } from "@/lib/env-guard";
+import { appEnv, type AppEnv } from "@/lib/env-guard";
 import { CONFIRMATION_TTL_MS, canonicalCallHash, hashSecret, looksLikeSetupKey } from "./rules";
 import type { SetupErrorCode } from "./rules";
 
@@ -78,12 +78,18 @@ export async function listKeys(): Promise<SetupKeyRow[]> {
   return db.select(KEY_COLUMNS).from(setupKeys).orderBy(desc(setupKeys.createdAt));
 }
 
-/** Revoking keeps the row — "which key did I revoke, and when" is a question. */
-export async function revokeKey(id: string): Promise<void> {
-  await db
+/**
+ * Revoking keeps the row — "which key did I revoke, and when" is a question.
+ *
+ * @returns the key this call revoked; `null` when it was revoked already.
+ */
+export async function revokeKey(id: string): Promise<{ ownerId: string; prefix: string } | null> {
+  const [row] = await db
     .update(setupKeys)
     .set({ revokedAt: sql`(now() at time zone 'utc')` })
-    .where(and(eq(setupKeys.id, id), isNull(setupKeys.revokedAt)));
+    .where(and(eq(setupKeys.id, id), isNull(setupKeys.revokedAt)))
+    .returning({ ownerId: setupKeys.ownerId, prefix: setupKeys.prefix });
+  return row ?? null;
 }
 
 export interface AuthenticatedKey {
@@ -312,6 +318,31 @@ export async function recordAct(entry: AuditEntry): Promise<void> {
     code: entry.code ?? null,
     rows: entry.rows ?? 0,
   });
+}
+
+/**
+ * An Operator's own click in the admin area, on the same trail.
+ *
+ * For the acts that decide who may get in: a role, an address, a key. Those
+ * left no trace at all, so an owner account somebody else was using could hand
+ * out `owner` or move a customer's address and nobody could find out later.
+ *
+ * Written after the act and never fatal: the change has happened, and telling
+ * the Operator "unknown error" about it would be the wrong answer. A failure is
+ * logged with an Error, where `node run.mjs errors` sees it.
+ */
+export async function recordAdminAct(entry: {
+  ownerId: string;
+  tool: "admin:set-role" | "admin:set-email" | "admin:create-key" | "admin:revoke-key";
+  target: string | null;
+  subjectMemberId?: string | null;
+  role?: string | null;
+}): Promise<void> {
+  try {
+    await recordAct({ ...entry, keyId: null, appEnv: appEnv(), outcome: "applied", rows: 1 });
+  } catch (error) {
+    console.error(`[audit] could not record ${entry.tool}:`, error);
+  }
 }
 
 /**

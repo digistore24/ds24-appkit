@@ -141,15 +141,54 @@ function asJson(record, outcomes) {
   };
 }
 
+/**
+ * The rungs a run asks — all of them, or the subset named by `--only a,b`.
+ *
+ * `--only` exists for the two callers that cannot afford the whole ladder: the
+ * pre-commit hook (`scripts/dev/pre-commit.mjs`), which asks `secrets` and
+ * `invisible-text` because those two read the files git is about to publish,
+ * need no network and answer in under a second — and an agent that was asked
+ * one narrow question. A subset writes NO record (`securityCheck` below): the
+ * record is what the greeting reads as "the last full look", and two rungs are
+ * not that.
+ *
+ * An unknown id is refused with the list, never ignored: a hook that silently
+ * ran nothing would be green for the wrong reason.
+ *
+ * @returns {{ rungs: typeof RUNGS, only: string[] | null, unknown: string[] }}
+ */
+export function selectRungs(rungs, argv = []) {
+  const at = argv.indexOf("--only");
+  const inline = argv.find((arg) => arg.startsWith("--only="));
+  const raw = inline ? inline.slice("--only=".length) : at >= 0 ? (argv[at + 1] ?? "") : null;
+  if (raw === null) return { rungs, only: null, unknown: [] };
+  const only = raw
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+  const known = new Set(rungs.map((rung) => rung.id));
+  const unknown = only.filter((id) => !known.has(id));
+  return { rungs: rungs.filter((rung) => only.includes(rung.id)), only, unknown };
+}
+
 /** Measure, record, report. Returns the exit code rather than taking it. */
 export async function securityCheck(argv = []) {
   const asData = argv.includes("--json");
-  const outcomes = await runRungs(RUNGS, { root: PROJECT_ROOT, argv });
+  const selected = selectRungs(RUNGS, argv);
+  if (selected.unknown.length > 0 || selected.rungs.length === 0) {
+    console.error(
+      `✗ --only names no rung this ladder has: ${selected.unknown.join(", ") || "(nothing)"}.\n` +
+        `  The rungs are: ${RUNGS.map((rung) => rung.id).join(", ")}`,
+    );
+    return 2;
+  }
+  const outcomes = await runRungs(selected.rungs, { root: PROJECT_ROOT, argv });
 
   // Written before anything is printed: the record is the measurement, and a
   // broken renderer must not be able to lose it. It swallows its own errors.
+  // Not for a subset — see `selectRungs()`.
   const record = recordFrom(outcomes, { now: Date.now(), template: templateVersion() });
-  writeVerdict(record);
+  if (!selected.only) writeVerdict(record);
 
   // This story's boundary: it MEASURES and RECORDS. It adds no line to the
   // session greeting and sends no mail — one producer per channel, and neither

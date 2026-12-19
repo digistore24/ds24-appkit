@@ -95,19 +95,20 @@ vi.mock("@/lib/entitlements/manage", () => ({
 
 // The token ledger owns its own idempotence and has its own tests. What is
 // asserted through these spies is only what THIS file asks of it.
-const { creditTokens, disarmAutoReload, getTokenAccount, setAutoReload } =
+const { creditTokens, disarmReversedMandate, getTokenAccount, setAutoReload } =
   vi.hoisted(() => ({
     creditTokens: vi.fn(async () => ({ credited: true })),
-    disarmAutoReload: vi.fn(async () => false),
+    disarmReversedMandate: vi.fn(async () => false),
     getTokenAccount: vi.fn(async () => null as unknown),
     setAutoReload: vi.fn(async () => undefined),
   }));
 
 vi.mock("@/lib/tokens/account", () => ({
   creditTokens,
-  disarmAutoReload,
+  disarmReversedMandate,
   getTokenAccount,
   setAutoReload,
+  reverseTokenCredit: vi.fn().mockResolvedValue({ reversed: false, memberId: null, debited: 0, shortfall: 0, balance: 0 }),
 }));
 
 import * as dbModule from "@/db";
@@ -177,7 +178,7 @@ beforeEach(() => {
   purchaseGrant.mockClear().mockResolvedValue(null);
   openPurchaseGrantByPurchase.mockClear().mockResolvedValue(null);
   creditTokens.mockClear().mockResolvedValue({ credited: true });
-  disarmAutoReload.mockClear().mockResolvedValue(false);
+  disarmReversedMandate.mockClear().mockResolvedValue(false);
   getTokenAccount.mockClear().mockResolvedValue(null);
   setAutoReload.mockClear();
 });
@@ -475,20 +476,63 @@ describe("onPaymentEvent — a token package credits a balance, not a grant", ()
     // was just given back, and it is scoped to the purchase that IS the mandate.
     await onPaymentEvent(tokenPayload("on_refund"));
 
-    expect(disarmAutoReload).toHaveBeenCalledWith({
-      memberId: MEMBER,
-      onlyForPurchaseId: ORDER,
-      clearMandate: true,
-    });
+    expect(disarmReversedMandate).toHaveBeenCalledWith(ORDER);
   });
 
-  it("does not fail the event when disarming throws", async (ctx) => {
+  it("🚨 takes the tokens back when the package that bought them is reversed", async (ctx) => {
     const [_token] = keysOrSkip(ctx, TOKEN_PICK);
-    // The order write and the grant transition matter more, and Digistore24
-    // redelivers the whole thing anyway.
-    disarmAutoReload.mockRejectedValueOnce(new Error("token tables down"));
+    // Found 2026-10-29: a refunded package ended grants and disarmed the top-up
+    // and left the credit in the ledger — the buyer kept the tokens.
+    const { reverseTokenCredit } = await import("@/lib/tokens/account");
+    vi.mocked(reverseTokenCredit).mockClear();
 
-    await expect(onPaymentEvent(tokenPayload("on_refund"))).resolves.toBeUndefined();
+    await onPaymentEvent(tokenPayload("on_refund"));
+    expect(reverseTokenCredit).toHaveBeenCalledWith({ ds24OrderId: ORDER, reason: "refunded" });
+
+    await onPaymentEvent(tokenPayload("on_chargeback"));
+    expect(reverseTokenCredit).toHaveBeenLastCalledWith({ ds24OrderId: ORDER, reason: "chargeback" });
+  });
+
+  it("never takes tokens back on a payment", async (ctx) => {
+    const [_token] = keysOrSkip(ctx, TOKEN_PICK);
+    const { reverseTokenCredit } = await import("@/lib/tokens/account");
+    vi.mocked(reverseTokenCredit).mockClear();
+    await onPaymentEvent(tokenPayload("on_payment"));
+    expect(reverseTokenCredit).not.toHaveBeenCalled();
+  });
+
+  it("🚨 does both for a refund that names NOBODY — no custom, an unknown address", async () => {
+    // How a refund really arrives. Both used to hang off a resolved member, so
+    // this one took nothing back and left the card armed.
+    state.identity = [];
+    state.byEmail = [];
+    const { reverseTokenCredit } = await import("@/lib/tokens/account");
+    vi.mocked(reverseTokenCredit).mockClear();
+
+    await onPaymentEvent(tokenPayload("on_refund", { custom: "", buyer_email: "x@example.com" }));
+
+    expect(reverseTokenCredit).toHaveBeenCalledWith({ ds24OrderId: ORDER, reason: "refunded" });
+    expect(disarmReversedMandate).toHaveBeenCalledWith(ORDER);
+  });
+
+  it("🚨 a failed reversal fails the event — AFTER the rest has run", async (ctx) => {
+    const [_plan] = keysOrSkip(ctx, PLAN_PICK);
+    // Swallowed, it answers OK, and Digistore24 never delivers it again.
+    const { reverseTokenCredit } = await import("@/lib/tokens/account");
+    vi.mocked(reverseTokenCredit).mockRejectedValueOnce(new Error("token tables down"));
+
+    await expect(onPaymentEvent(payload("on_refund"))).rejects.toThrow("token tables down");
+    // The access was still ended in the same delivery.
+    expect(applyGrantTransition).toHaveBeenCalledTimes(1);
+  });
+
+  it("🚨 a failed disarming fails the event too, and the tokens are still taken back", async () => {
+    const { reverseTokenCredit } = await import("@/lib/tokens/account");
+    vi.mocked(reverseTokenCredit).mockClear();
+    disarmReversedMandate.mockRejectedValueOnce(new Error("token tables down"));
+
+    await expect(onPaymentEvent(tokenPayload("on_refund"))).rejects.toThrow("token tables down");
+    expect(reverseTokenCredit).toHaveBeenCalledTimes(1);
   });
 });
 

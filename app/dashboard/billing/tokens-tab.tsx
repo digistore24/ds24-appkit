@@ -43,7 +43,7 @@ import { type AutoReloadState } from "./actions";
  */
 const EMPTY_AUTO_RELOAD: AutoReloadState = { error: null, ok: null };
 
-/** All four kinds get a label — including `refund`, which nothing writes yet. */
+/** All four kinds get a label — `refund` is what `reverseTokenCredit` books after a refund or chargeback. */
 const KIND_LABEL: Record<OwnLedgerRow["type"], string> = {
   topup: "kindTopup",
   consume: "kindConsume",

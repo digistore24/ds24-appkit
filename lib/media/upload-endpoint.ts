@@ -37,10 +37,19 @@ import {
   formatBytes,
   kindForMime,
   routeCeilingBytes,
+  ROUTE_HANDLER_BODY_LIMIT_BYTES,
   type MediaErrorCode,
 } from "@/lib/media/rules";
 import { mediaStoreProblems } from "@/lib/media/store";
 import { forgetOne, isLimited, record } from "@/lib/rate-limit";
+import { cappedRequest } from "@/lib/request-body";
+
+/**
+ * What one request through this door may weigh in total — the route ceiling
+ * (the most any kind may put through the process) plus a megabyte of slack for
+ * the multipart framing, the same shape `/api/setup/media` uses.
+ */
+const MAX_UPLOAD_ENVELOPE_BYTES = ROUTE_HANDLER_BODY_LIMIT_BYTES + 1024 * 1024;
 
 /**
  * The hourly ceiling's bucket, and the ONE place it is named.
@@ -163,9 +172,23 @@ export async function handleUpload(args: {
   //    uploaded, and there is no way for them to clear it. `forgetOne()` gives
   //    back exactly the hit recorded above; it is not `clearKey()`, which would
   //    turn an empty request into a quota reset.
+  //
+  //    And through a ceiling. `request.formData()` buffers the whole body before
+  //    it answers, and until 2026-10-29 the only size check at this door was
+  //    `file.size` AFTER that read — thirty bodies an hour of any size, per
+  //    member. `cappedRequest()` refuses an announced length over the ceiling
+  //    up front and hands the parser a stream that errors past it, so the
+  //    `catch` below answers an oversized body the way it answers a broken one.
+  //    The ceiling is the envelope: the largest kind's route ceiling plus a
+  //    megabyte for the multipart framing (`MAX_UPLOAD_ENVELOPE_BYTES`).
+  const capped = cappedRequest(request, MAX_UPLOAD_ENVELOPE_BYTES);
+  if (!capped) {
+    forgetOne(BUCKET, memberId);
+    return refuse("tooLarge", 413, `max ${formatBytes(ROUTE_HANDLER_BODY_LIMIT_BYTES)}`);
+  }
   let form: FormData;
   try {
-    form = await request.formData();
+    form = await capped.formData();
   } catch {
     forgetOne(BUCKET, memberId);
     return refuse("noFile", 400);

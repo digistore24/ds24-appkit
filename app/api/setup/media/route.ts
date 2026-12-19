@@ -17,6 +17,7 @@
 import { setupError } from "@/lib/setup/rules";
 import { runSetupCall, surfaceOffResponse } from "@/lib/setup/dispatch";
 import { ROUTE_HANDLER_BODY_LIMIT_BYTES } from "@/lib/media/rules";
+import { cappedRequest } from "@/lib/request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -105,14 +106,18 @@ export async function POST(request: Request): Promise<Response> {
   // stranger can tell apart from the ordinary one is an oracle, and a body they
   // chose the size of is the cheapest way to interrogate it. The switched-off
   // 404 above and the 401 an unauthenticated ordinary call gets are untouched.
-  const announced = Number(request.headers.get("content-length"));
-  if (Number.isFinite(announced) && announced > MAX_SETUP_MEDIA_BODY_BYTES) {
+  // `cappedRequest()` refuses an announced length over the ceiling up front and
+  // hands `formData()` a stream that ERRORS past it, so a chunked body that
+  // announces nothing is never buffered whole either — the parser rejects, and
+  // the `catch` below answers it the same way (`lib/request-body.ts`).
+  const capped = cappedRequest(request, MAX_SETUP_MEDIA_BODY_BYTES);
+  if (!capped) {
     return setupError("badRequest", "Body too large.");
   }
 
   let form: FormData;
   try {
-    form = await request.formData();
+    form = await capped.formData();
   } catch {
     return setupError("badRequest", "Body must be multipart/form-data.");
   }

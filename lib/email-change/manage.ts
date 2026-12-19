@@ -185,17 +185,8 @@ export type ConfirmResult =
   /** The link was already used. Not an error — say so and stop. */
   | { applied: false; alreadyDone: true; newEmail: string };
 
-/**
- * Moves the account, for whoever proves they can read mail at the new address.
- *
- * Authenticated by the token and by nothing else — deliberately. The mail is
- * read on whichever device the Member happens to have their inbox on, which is
- * routinely not the one they made the request from, and demanding a session
- * here would strand exactly the person the feature is for.
- */
-export async function confirmEmailChange(
-  rawToken: string,
-): Promise<ConfirmResult> {
+/** The row behind a token and every reason it may not be used. Reads only. */
+async function readChange(rawToken: string) {
   const [row] = await db
     .select()
     .from(emailChanges)
@@ -208,10 +199,10 @@ export async function confirmEmailChange(
     .where(eq(users.id, row.memberId));
   if (!member) throw new EmailChangeError("changeNotFound");
 
-  // Already there: the link was followed twice, or a mail scanner opened it
-  // before the Member did. Nothing to do, and nothing that deserves a red page.
+  // Already there — an Operator moved the account meanwhile, or the button was
+  // pressed twice. Nothing to do, and nothing that deserves a red page.
   if (member.email === row.newEmail) {
-    return { applied: false, alreadyDone: true, newEmail: row.newEmail };
+    return { row, member, alreadyDone: true };
   }
 
   if (member.blockedAt) throw new EmailChangeError("userBlocked");
@@ -220,12 +211,46 @@ export async function confirmEmailChange(
   }
 
   // Asked a SECOND time, and this is the one that counts: between the request
-  // and this click, somebody else may have taken the address.
+  // and the confirmation, somebody else may have taken the address.
   const [taken] = await db
     .select({ id: users.id })
     .from(users)
     .where(and(eq(users.email, row.newEmail), ne(users.id, row.memberId)));
   if (taken) throw new EmailChangeError("emailTaken");
+
+  return { row, member, alreadyDone: false };
+}
+
+/**
+ * What a mailed link is about, for the page that asks. **Changes nothing** —
+ * opening the link is what a mail scanner does too, so it may not be the proof.
+ * Throws the same codes `confirmEmailChange()` would.
+ */
+export async function changeByToken(
+  rawToken: string,
+): Promise<{ newEmail: string; alreadyDone: boolean }> {
+  const { row, alreadyDone } = await readChange(rawToken);
+  return { newEmail: row.newEmail, alreadyDone };
+}
+
+/**
+ * Moves the account, for whoever proves they can read mail at the new address.
+ *
+ * 🚨 Called from the Server Action behind the page's button and from nowhere
+ * else: on a GET, a mail scanner would be the one confirming.
+ *
+ * Authenticated by the token and by nothing else — deliberately. The mail is
+ * read on whichever device the Member happens to have their inbox on, which is
+ * routinely not the one they made the request from, and demanding a session
+ * here would strand exactly the person the feature is for.
+ */
+export async function confirmEmailChange(
+  rawToken: string,
+): Promise<ConfirmResult> {
+  const { row, member, alreadyDone } = await readChange(rawToken);
+  if (alreadyDone) {
+    return { applied: false, alreadyDone: true, newEmail: row.newEmail };
+  }
 
   const oldEmail = member.email;
 

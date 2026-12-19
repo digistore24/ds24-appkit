@@ -195,6 +195,14 @@ describe("the daily post count", () => {
   });
 });
 
+describe("an edit", () => {
+  it("is not counted as a post — correcting a typo is not a new one", async () => {
+    const member = nextId();
+    account({ hoursOld: 2, postsInLast24h: 9999 });
+    expect(await refusalOf(() => guardSendBlock(member, "edit"))).toBeNull();
+  });
+});
+
 describe("who the shell exempts", () => {
   it("lets a BUYER through in their first hour, with the count exhausted", async () => {
     // 🚨 **This is N2, and it is the sharpest case in the file.** Drop

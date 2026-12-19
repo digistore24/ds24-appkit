@@ -12,6 +12,7 @@ import { guardApi } from "@/modules/api/api/guard";
 import { apiError, apiJson } from "@/modules/api/api/rules";
 import { findUser, setOwnName } from "@/lib/users/manage";
 import { checkDisplayName } from "@/lib/users/rules";
+import { readJsonBody } from "@/lib/request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -55,16 +56,14 @@ export async function PATCH(request: Request): Promise<Response> {
   const g = await guardApi(request, { scope: "write" });
   if (!g.ok) return g.response;
 
-  let body: Record<string, unknown>;
-  try {
-    const parsed: unknown = await request.json();
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-      return apiError("badRequest", "Body must be a JSON object.");
-    }
-    body = parsed as Record<string, unknown>;
-  } catch {
-    return apiError("badRequest", "Body is not valid JSON.");
+  const read = await readJsonBody(request, 8 * 1024);
+  if (!read.ok) {
+    return apiError("badRequest", read.reason === "tooLarge" ? "Body is too large." : "Body is not valid JSON.");
   }
+  if (typeof read.value !== "object" || read.value === null || Array.isArray(read.value)) {
+    return apiError("badRequest", "Body must be a JSON object.");
+  }
+  const body = read.value as Record<string, unknown>;
 
   if (!("name" in body)) {
     return apiError("badRequest", 'Nothing to change — this endpoint accepts "name".');

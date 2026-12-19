@@ -89,7 +89,7 @@ async function notify(
     await sendCredentialChangeEmail(email, change, new Date());
   } catch (error) {
     console.error(
-      `[account] credential notice to ${email} (${change}) could not be sent:`,
+      `[account] credential notice (${change}) could not be sent:`,
       error,
     );
   }

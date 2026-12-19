@@ -2,11 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { CalendarClock, CreditCard } from "lucide-react";
 
-import { auth } from "@/auth";
+import { requireActiveUser } from "@/lib/authz";
 import { hasDigistoreApiKey } from "@/lib/digistore/settings";
 import { nextPaymentForMember } from "@/lib/digistore/subscriptions";
 import { purchaseNoticeFor } from "@/lib/digistore/member-billing";
@@ -57,8 +56,7 @@ export default async function DashboardPage({
 }: {
   searchParams: Promise<{ purchase?: string }>;
 }) {
-  const session = await auth();
-  if (!session?.user) redirect("/login");
+  const session = await requireActiveUser();
 
   const t = await getTranslations("dashboard");
   const format = await getFormatter();

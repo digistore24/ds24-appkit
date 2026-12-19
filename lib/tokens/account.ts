@@ -156,9 +156,9 @@ export const LEDGER_PAGE_SIZE = 100;
 /** One booking, as the Operator reads it (story 3.1). */
 export interface LedgerRow {
   id: string;
-  /** All four are rendered. Nothing writes `refund` today — see below. */
+  /** All four are rendered. `refund` is the reversal of a top-up after a refund or chargeback (`reverseTokenCredit`). */
   type: "topup" | "consume" | "refund" | "adjust";
-  /** SIGNED: + for topup/refund/upward adjust, − for consume. */
+  /** SIGNED: + for topup/upward adjust, − for consume and for a refund (the reversal of a top-up). */
   amount: number;
   balanceAfter: number;
   note: string | null;
@@ -397,6 +397,99 @@ export async function creditTokens(args: {
 }
 
 /**
+ * Takes a booked credit back after the money went back — a refund or a
+ * chargeback on the order that paid for it.
+ *
+ * Until 2026-10-29 nothing did: `on_refund` and `on_chargeback` ended grants
+ * and disarmed the auto top-up, and the ledger kept the credit. A buyer could
+ * purchase a package, ask Digistore24 for their money back and keep the
+ * tokens — the vendor paid twice. Found in the security review of that day.
+ *
+ * What it books is a `refund` row with a NEGATIVE amount — the reversal of a
+ * top-up, which is what the enum's comment ("refund/reversal") always meant —
+ * capped at the balance: tokens already spent cannot be taken back, so the
+ * balance never goes below zero and the difference is reported as `shortfall`
+ * and written into the row's note. That shortfall is the vendor's chargeback
+ * risk; the alternative, a negative balance, would turn `hasSufficientBalance`
+ * into a debt collector and every balance display into a surprise.
+ *
+ * 🚨 **The ledger says whose account it is — never the refund's payload.** A
+ * refund usually arrives without `custom`, and then only the buyer's e-mail is
+ * left to name a member: nobody, when they paid under another address, and
+ * SOMEBODY ELSE when that address belongs to a second member. The `topup` row
+ * names the account that received the credit, so that is the one debited. An
+ * account whose member was deleted keeps its row and is debited just the same;
+ * a later re-registration never received the credit and is left alone.
+ *
+ * Idempotent by order, under the account's row lock: a second delivery finds
+ * the `refund` row already there and books nothing. That lookup happens INSIDE
+ * the transaction that holds the account `FOR UPDATE`, so two deliveries for one
+ * order serialise on the row rather than racing each other to the insert.
+ *
+ * Silent when no credit was booked for that order — a refund of a subscription,
+ * or of a package whose IPN never arrived, is nothing to reverse.
+ */
+export async function reverseTokenCredit(args: {
+  ds24OrderId: string;
+  /** What Digistore24 said happened — goes into the note, nothing else. */
+  reason: "refunded" | "chargeback";
+  now?: Date;
+}): Promise<{
+  reversed: boolean;
+  memberId: string | null;
+  debited: number;
+  shortfall: number;
+  balance: number;
+}> {
+  const now = args.now ?? new Date();
+  const nothing = { reversed: false, memberId: null, debited: 0, shortfall: 0, balance: 0 };
+
+  // Outside the lock on purpose: a top-up row is never changed or moved, and it
+  // is what says which account to lock. Unique per order, globally.
+  const [credit] = await db
+    .select({ accountId: tokenLedger.accountId, amount: tokenLedger.amount })
+    .from(tokenLedger)
+    .where(and(eq(tokenLedger.ds24OrderId, args.ds24OrderId), eq(tokenLedger.type, "topup")));
+  if (!credit || credit.amount <= 0) return nothing;
+
+  return db.transaction(async (tx) => {
+    const [acct] = await tx
+      .select()
+      .from(tokenAccounts)
+      .where(eq(tokenAccounts.id, credit.accountId))
+      .for("update");
+    if (!acct) return nothing;
+
+    const [already] = await tx
+      .select({ id: tokenLedger.id })
+      .from(tokenLedger)
+      .where(and(eq(tokenLedger.ds24OrderId, args.ds24OrderId), eq(tokenLedger.type, "refund")));
+    if (already) return { ...nothing, memberId: acct.memberId, balance: acct.balance };
+
+    const debited = Math.min(credit.amount, acct.balance);
+    const shortfall = credit.amount - debited;
+    const newBalance = acct.balance - debited;
+
+    await tx.insert(tokenLedger).values({
+      accountId: acct.id,
+      type: "refund",
+      amount: -debited,
+      balanceAfter: newBalance,
+      ds24OrderId: args.ds24OrderId,
+      note:
+        `Rückbuchung (${args.reason}) von ${credit.amount} Token` +
+        (shortfall > 0 ? ` — ${shortfall} bereits verbraucht` : ""),
+      origin: null,
+    });
+    await tx
+      .update(tokenAccounts)
+      .set({ balance: newBalance, updatedAt: now })
+      .where(eq(tokenAccounts.id, acct.id));
+    return { reversed: true, memberId: acct.memberId, debited, shortfall, balance: newBalance };
+  });
+}
+
+/**
  * The Operator corrects a balance by hand (story 3.2). Returns the resulting
  * balance and the delta that was booked; throws `TokenError` with a
  * translatable code when the correction is refused, and then writes NOTHING —
@@ -416,13 +509,13 @@ export async function creditTokens(args: {
  *     "idempotent" write with no idempotency.
  *
  * A plain INSERT with no `onConflict` is what is correct here: Postgres treats
- * NULLs as distinct in `unique(account_id, ds24_order_id)`, so any number of
+ * NULLs as distinct in `unique(account_id, ds24_order_id, type)`, so any number of
  * adjust rows per account is fine — every `consume` row is written that way
  * already.
  *
  * `ds24OrderId` stays NULL, deliberately. Setting it to "link the correction to
- * the purchase" would hit the NON-partial unique against the existing `topup`
- * row for that order — a 23505 the Operator reads as "unknown error".
+ * the purchase" would let an order be corrected only ONCE — the second would hit
+ * that unique, a 23505 the Operator reads as "unknown error".
  *
  * An adjustment is NOT idempotent and must not be: two identical corrections
  * are two legitimate corrections. A double-click is kept off by
@@ -643,54 +736,63 @@ export async function setAutoReload(args: {
 }
 
 /**
- * Stops unattended charging for one account, and forgets the mandate when the
- * mandate itself is what went wrong.
+ * Stops unattended charging for one account.
  *
- * Called from two places that have nothing to do with each other and everything
- * to do with the same rule — **the app must never charge a card it has been
- * told to stop charging**:
+ * One of two functions for the same rule — **the app must never charge a card it
+ * has been told to stop charging**:
  *
- *  - a refund or chargeback of the purchase the mandate points at. Continuing
- *    to charge a payment the customer has just reversed is the single worst
- *    thing this feature can do.
- *  - blocking the account. A blocked Member is redirected out of `/dashboard`,
+ *  - `disarmReversedMandate()` below: a refund or chargeback of the purchase the
+ *    mandate points at. Continuing to charge a payment the customer has just
+ *    reversed is the single worst thing this feature can do.
+ *  - this one: blocking the account. A blocked Member is redirected out of `/dashboard`,
  *    so their own off switch is unreachable — leaving them armed would charge a
  *    card belonging to somebody the Operator has just locked out.
  *
- * `clearMandate` distinguishes the two: a reversed purchase must not be
- * re-armable, so its `ds24PurchaseId` goes; a blocked account may be unblocked
- * tomorrow and keeps its mandate.
+ * They differ in the mandate: a reversed purchase must not be re-armable, so its
+ * `ds24PurchaseId` goes; a blocked account may be unblocked tomorrow and keeps it.
  *
  * Idempotent, and silent when there is no account — both callers run on paths
  * where most accounts have never touched tokens.
  */
 export async function disarmAutoReload(args: {
   memberId: string;
-  clearMandate?: boolean;
-  /** Only disarm when the mandate is this purchase. Omit to disarm regardless. */
-  onlyForPurchaseId?: string;
   now?: Date;
 }): Promise<boolean> {
-  const now = args.now ?? new Date();
   const acct = await getTokenAccount(args.memberId);
-  if (!acct) return false;
-  if (args.onlyForPurchaseId && acct.ds24PurchaseId !== args.onlyForPurchaseId) {
-    return false;
-  }
-  if (!acct.autoReloadEnabled && !args.clearMandate) return false;
+  if (!acct?.autoReloadEnabled) return false;
   await db
     .update(tokenAccounts)
-    .set({
-      autoReloadEnabled: false,
-      // The lock goes too. `claimReloadSlot` only ever takes a slot on an
-      // ENABLED account, so a lock left behind here could never be cleared by
-      // anything — and would silently swallow the first 6h of a later re-arm.
-      reloadLockedAt: null,
-      ...(args.clearMandate ? { ds24PurchaseId: null, autoReloadPackageKey: null } : {}),
-      updatedAt: now,
-    })
+    .set({ ...DISARMED, updatedAt: args.now ?? new Date() })
     .where(eq(tokenAccounts.id, acct.id));
   return true;
+}
+
+/** Off — and the lock goes too. `claimReloadSlot` only ever takes a slot on an
+ *  ENABLED account, so a lock left behind here could never be cleared by
+ *  anything — and would silently swallow the first 6h of a later re-arm. */
+const DISARMED = { autoReloadEnabled: false, reloadLockedAt: null } as const;
+
+/**
+ * The refund half of the pair described above: the purchase the mandate points
+ * at was reversed, so the mandate goes as well.
+ *
+ * 🚨 Found by the PURCHASE and never by a member. The refund's payload names
+ * one only when its `custom` or its e-mail happens to resolve, and a mandate
+ * that survives because nobody could be named keeps charging a card whose
+ * payment was just given back.
+ *
+ * @returns whether there was such a mandate.
+ */
+export async function disarmReversedMandate(
+  ds24PurchaseId: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const rows = await db
+    .update(tokenAccounts)
+    .set({ ...DISARMED, ds24PurchaseId: null, autoReloadPackageKey: null, updatedAt: now })
+    .where(eq(tokenAccounts.ds24PurchaseId, ds24PurchaseId))
+    .returning({ id: tokenAccounts.id });
+  return rows.length > 0;
 }
 
 /**

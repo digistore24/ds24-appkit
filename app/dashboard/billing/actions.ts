@@ -76,6 +76,16 @@ export async function disableAutoReloadAction(): Promise<State> {
 export async function enableAutoReloadAction(): Promise<State> {
   const session = await requireActiveUser();
   const t = await getTranslations("billing");
+  // 🚨 Not while impersonating. `lib/tokens/spend.ts` draws the line at the
+  // member's CARD — an operator acting as the member may spend the balance but
+  // never trigger a top-up. Arming here is the same line one step earlier: the
+  // suppression holds for thirty minutes, and afterwards the member's own
+  // spends would charge their card on a decision the operator took, written
+  // to no impersonation record. Disabling stays open: it only takes away.
+  if (session.user.impersonation) {
+    const errors = await getTranslations("errors");
+    return { error: errors("notWhileImpersonating"), ok: null };
+  }
   try {
     const armed = await setAutoReloadEnabled({
       memberId: session.user.id,

@@ -23,6 +23,7 @@ import { onPaymentEvent } from "@/lib/digistore/payment-event";
 import { classifyIpnRequest, recordIpnEvent } from "@/lib/digistore/ipn-log";
 import { isLimited, record } from "@/lib/rate-limit";
 import { callerKey } from "@/lib/setup/rules";
+import { readBodyText } from "@/lib/request-body";
 
 // ── The cap, and why there is one ──────────────────────────────────────────
 //
@@ -70,26 +71,21 @@ function allowPreAuthLog(request: Request): boolean {
 }
 
 export async function POST(request: Request) {
-  // 🚨 The announced length FIRST, before the body is pulled into memory at
-  // all. `request.text()` buffers whatever arrives, so a check that runs after
-  // it has already paid the cost it is there to avoid.
-  const announced = Number(request.headers.get("content-length"));
-  if (Number.isFinite(announced) && announced > MAX_IPN_BODY) {
-    // Nothing is logged. The payload IS the attack, and a log row is exactly
-    // the thing it was aiming for.
-    return new Response("Payload too large", { status: 413 });
+  // 🚨 The ceiling BEFORE the body is in memory — announced length first, then
+  // the stream itself, which stops the moment it crosses the cap. The old
+  // two-step (`content-length`, then `Buffer.byteLength` after `request.text()`)
+  // was half an answer: a chunked request announces nothing and was buffered
+  // whole before the second check ran. `lib/request-body.ts` says the rest.
+  //
+  // Nothing is logged. The payload IS the attack, and a log row is exactly
+  // the thing it was aiming for.
+  const read = await readBodyText(request, MAX_IPN_BODY);
+  if (!read.ok) {
+    return new Response(read.reason === "tooLarge" ? "Payload too large" : "Bad request", {
+      status: read.reason === "tooLarge" ? 413 : 400,
+    });
   }
-
-  // Read the form-urlencoded body.
-  const raw = await request.text();
-
-  // And again on what actually arrived — a `content-length` is a claim by the
-  // caller, and a chunked request makes none at all. Byte length, not
-  // `raw.length`: that counts UTF-16 units, so a multi-byte body would slip
-  // through at roughly three times the cap.
-  if (Buffer.byteLength(raw) > MAX_IPN_BODY) {
-    return new Response("Payload too large", { status: 413 });
-  }
+  const raw = read.value;
 
   const body: IpnParams = Object.fromEntries(new URLSearchParams(raw));
 

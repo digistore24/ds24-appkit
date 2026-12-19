@@ -237,6 +237,9 @@ port along the way, so that `node run.mjs stop`, `node run.mjs status` and
 `node run.mjs smoke` hit the right one without being told. To force a particular
 port: `node run.mjs start --port 3005`.
 
+The app answers on this computer only. To open it from a phone on the same
+network: `node run.mjs start --lan` — on a network you trust.
+
 ## Deployment
 
 `npm run build` and `npm run start` — that is the whole contract, and it is what

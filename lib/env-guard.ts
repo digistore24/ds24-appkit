@@ -282,9 +282,33 @@ export function checkEnvironment(env: EnvCheckInput): string[] {
  */
 function authOriginProblem(environment: AppEnv, env: EnvCheckInput): string | null {
   const problem = authUrlProblem(env);
-  if (!problem) return null;
-
   const head = `APP_ENV=${environment}: `;
+
+  if (!problem) {
+    // 🚨 The scheme, outside DEV. Auth.js derives `useSecureCookies` from the
+    // scheme of the URL it is given, and `applyAuthUrl()` hands it APP_URL —
+    // so `APP_URL=http://my-domain.de` on a real host means session cookies
+    // without `Secure` and sign-in links that travel in clear text, while
+    // `next.config.ts` sends HSTS for the same origin. Nothing else in the
+    // tree refuses it; docs/DEPLOY.md only says "https://" in prose.
+    //
+    // A LOCAL address is exempt on purpose: the staging rungs of the deploy
+    // test run the app with APP_ENV=staging on http://localhost, and there is
+    // no certificate to be had for a loopback name.
+    const declared = (env.APP_URL ?? "").trim();
+    if (!isLocalUrl(declared) && !declared.toLowerCase().startsWith("https://")) {
+      return (
+        head +
+        `APP_URL ("${declared}") is not https://. Every sign-in link and every ` +
+        "session cookie takes its security from that scheme: on http:// the " +
+        "cookies go out without the Secure flag and the magic link travels in " +
+        "clear text, while the app itself sends HSTS. Set APP_URL to " +
+        "https://your-domain.de — the host terminates TLS for you " +
+        "(docs/DEPLOY.md)."
+      );
+    }
+    return null;
+  }
 
   if (problem.code === "missingAppUrl") {
     return (

@@ -21,7 +21,12 @@
 import { redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 
-import { auth } from "@/auth";
+import { requireActiveUser } from "@/lib/authz";
+import { isLimited, record } from "@/lib/rate-limit";
+
+/** The checkout brake — per member, see `startCheckoutAction()`. */
+const CHECKOUT_BUCKET = "checkout-start";
+const CHECKOUT_LIMIT = { max: 10, windowMs: 60_000 } as const;
 import {
   getProduct,
   isSold,
@@ -32,11 +37,24 @@ import { buildIdentity, purchaseOriginFor } from "@/lib/digistore/custom";
 import { ensureCheckoutToken } from "@/lib/users/checkout-token";
 
 export async function startCheckoutAction(formData: FormData): Promise<void> {
-  const session = await auth();
-  const memberId = session?.user?.id;
-  const email = session?.user?.email ?? undefined;
+  // `requireActiveUser()`, not `auth()`: a blocked account must not open a
+  // checkout either — the IPN would book the purchase to an account that
+  // cannot sign in, and the buyer would have paid for a door that stays shut.
+  // Every other member action in the tree already asks this way.
+  const session = await requireActiveUser();
+  const memberId = session.user.id;
+  const email = session.user.email ?? undefined;
 
-  if (!memberId) redirect("/login");
+  // The brake. Every click here is one `createBuyUrl` call with the vendor's
+  // API key — user-specific, so it goes past the cache — and a script in a loop
+  // would exhaust the vendor's Digistore24 API quota, after which
+  // `checkoutLinksFor()` answers `error` for EVERY visitor. Ten a minute is
+  // more than a human changing their mind needs; refused clicks are not
+  // recorded, so a member who hit the limit is free again after the window.
+  if (isLimited(CHECKOUT_BUCKET, memberId, CHECKOUT_LIMIT)) {
+    redirect("/plans?checkout=error");
+  }
+  record(CHECKOUT_BUCKET, memberId, CHECKOUT_LIMIT);
 
   const productKey = String(formData.get("planKey") ?? "");
   // WHICH way to pay — monthly, yearly. A separate field rather than a suffix

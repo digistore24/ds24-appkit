@@ -41,7 +41,7 @@ export interface OwnLedgerSource {
 export interface OwnLedgerRow {
   id: string;
   type: "topup" | "consume" | "refund" | "adjust";
-  /** SIGNED: + for topup/refund/upward adjust, − for consume. */
+  /** SIGNED: + for topup/upward adjust, − for consume and for a refund (the reversal of a top-up). */
   amount: number;
   balanceAfter: number;
   /** What the app charged for — `null` unless this is a consume row. */

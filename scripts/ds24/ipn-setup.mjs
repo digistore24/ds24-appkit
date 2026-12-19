@@ -35,9 +35,10 @@
 // `all` stays legitimate and is the fallback when nothing is synced yet
 // (--products all forces it): this app's IPN handler records an order for a
 // product the registry does not know and grants nothing for it
-// (resolveProduct() in lib/digistore/payment-event.ts returns null), so foreign
-// purchases are ignored rather than mis-granted. What you lose with `all` is
-// the separation, not the safety.
+// (resolveProduct() in lib/digistore/payment-event.ts returns null, also when
+// the buyer's `custom` names a product of this app), so foreign purchases are
+// ignored rather than mis-granted. What you lose with `all` is the separation,
+// not the safety.
 //
 // Return value of ipnSetup: { created, updated, deleted, sha_passphrase, ipn_id }.
 // The defaults (set by DS24) match this template's IPN handler:

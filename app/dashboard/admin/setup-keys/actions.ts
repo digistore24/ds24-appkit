@@ -17,7 +17,7 @@
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { requireOwner } from "@/lib/authz";
-import { mintKey, revokeKey } from "@/lib/setup/manage";
+import { mintKey, recordAdminAct, revokeKey } from "@/lib/setup/manage";
 
 const PAGE = "/dashboard/admin/setup-keys";
 
@@ -54,7 +54,7 @@ export async function createSetupKeyAction(
     return { error: t("lifetimeInvalid"), ok: null, secret: null };
   }
 
-  const { secret } = await mintKey({
+  const { row, secret } = await mintKey({
     // `as string` the way every other admin action here reads it: the session
     // type carries it optional, and `requireOwner()` has already proven there
     // is one.
@@ -62,6 +62,8 @@ export async function createSetupKeyAction(
     name,
     expiresAt: days === null ? null : new Date(Date.now() + days * 86_400_000),
   });
+
+  await recordAdminAct({ ownerId: session.user.id, tool: "admin:create-key", target: row.prefix });
 
   revalidatePath(PAGE);
   return { error: null, ok: t("created"), secret };
@@ -71,13 +73,22 @@ export async function revokeSetupKeyAction(
   _prev: SetupKeyActionState,
   formData: FormData,
 ): Promise<SetupKeyActionState> {
-  await requireOwner();
+  const session = await requireOwner();
   const t = await getTranslations("setupKeys");
 
   const id = String(formData.get("id") ?? "");
   if (!id) return { error: t("revokeFailed"), ok: null, secret: null };
 
-  await revokeKey(id);
+  const revoked = await revokeKey(id);
+  if (revoked) {
+    await recordAdminAct({
+      ownerId: session.user.id,
+      tool: "admin:revoke-key",
+      target: revoked.prefix,
+      // Whose key it was, when it was somebody else's.
+      subjectMemberId: revoked.ownerId === session.user.id ? null : revoked.ownerId,
+    });
+  }
   revalidatePath(PAGE);
   return { error: null, ok: t("revoked"), secret: null };
 }

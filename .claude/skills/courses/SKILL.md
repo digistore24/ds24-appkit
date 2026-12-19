@@ -334,3 +334,9 @@ connection string. And green is not "it renders": open a paid page and look.
 `learning-activities` (a check inside a lesson) · `ai-companion` (a coach beside
 it) · `community` (a discussion under each lesson, keyed by the unit's slug) ·
 `salespage` · `go-live`.
+
+**And `security-gateway`, started rather than offered** — a course is paid
+content behind `hasPlan()` on every page and every content source, and the
+gate on both halves is yours (CLAUDE.md → *Content sources*). The gateway's
+IDOR hunt is what checks that the two agree; the next `all` or `since` pass
+covers the new routes, and it runs in a sitting.

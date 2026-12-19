@@ -11,6 +11,7 @@
 
 import { setupError } from "@/lib/setup/rules";
 import { runSetupCall, surfaceOffResponse } from "@/lib/setup/dispatch";
+import { readBodyText } from "@/lib/request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -53,25 +54,17 @@ export async function POST(request: Request): Promise<Response> {
   // tell apart from the ordinary one is an oracle, and a body they chose the
   // size of is the cheapest way to interrogate it. The switched-off 404 above
   // and the 401 an unauthenticated ordinary call gets are both untouched.
-  const announced = Number(request.headers.get("content-length"));
-  if (Number.isFinite(announced) && announced > MAX_SETUP_BODY_BYTES) {
-    return setupError("badRequest", "Body too large.");
+  // Read through the ceiling rather than measured after the read: the stream
+  // stops the moment it crosses the cap, so a chunked body that announces
+  // nothing is never buffered whole (`lib/request-body.ts`).
+  const read = await readBodyText(request, MAX_SETUP_BODY_BYTES);
+  if (!read.ok) {
+    return setupError(
+      "badRequest",
+      read.reason === "tooLarge" ? "Body too large." : "Body must be JSON.",
+    );
   }
-
-  // Read as TEXT so the size can be measured on the bytes that actually
-  // arrived — a `content-length` is a claim by the caller, and a chunked
-  // request makes none at all. `Buffer.byteLength`, not `raw.length`: that
-  // counts UTF-16 units, so a multi-byte body would slip through at roughly
-  // three times the cap.
-  let raw: string;
-  try {
-    raw = await request.text();
-  } catch {
-    return setupError("badRequest", "Body must be JSON.");
-  }
-  if (Buffer.byteLength(raw) > MAX_SETUP_BODY_BYTES) {
-    return setupError("badRequest", "Body too large.");
-  }
+  const raw = read.value;
 
   let body: unknown;
   try {

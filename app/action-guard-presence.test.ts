@@ -116,8 +116,8 @@ const INERT = ["import", "getTranslations", "getLocale"];
 const PUBLIC: Record<string, string> = {
   "app/login/actions.ts:signInAction": "the sign-in itself — there is no session yet to guard",
   "app/login/actions.ts:googleSignInAction": "the sign-in itself — there is no session yet to guard",
-  "app/plans/actions.ts:startCheckoutAction":
-    "reads auth() inline and redirects an anonymous caller to /login before any product is looked up",
+  "app/account/confirm-email/actions.ts:confirmEmailChangeAction":
+    "authenticated by the single-use, expiring token mailed to the new address; the mail is read on whichever device holds that inbox, routinely not a signed-in one",
   "app/impersonation-actions.ts:stopImpersonationAction":
     "reads auth() inline; acts only on the CALLER's own token and refuses when it carries no impersonation",
   "app/impersonation-actions.ts:clearEndedImpersonationAction":

@@ -15,7 +15,10 @@ services:
       # gets in the way of neither an installed Postgres nor another project.
       # If 15432 is taken too, `node run.mjs start` falls back to the next free port on
       # its own (DB_PORT + DATABASE_URL in .env).
-      - "${DB_PORT:-15432}:5432"
+      # 127.0.0.1 in front, and it is not decoration: without it Docker publishes
+      # the port on every interface, past the machine's own firewall, and the
+      # password two lines up is `app`.
+      - "127.0.0.1:${DB_PORT:-15432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:

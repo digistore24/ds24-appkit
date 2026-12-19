@@ -238,6 +238,8 @@ declare module "next-auth" {
       impersonation?: {
         /** The record row — see SessionImpersonation in lib/impersonation/claim.ts. */
         id: string;
+        /** Who is really at the keyboard — re-checked by `currentActiveUser()`. */
+        operatorId: string;
         operatorEmail: string | null;
         memberEmail: string | null;
         /** Epoch milliseconds. */

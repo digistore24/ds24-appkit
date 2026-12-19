@@ -42,7 +42,7 @@ import {
   renderVerdict,
   tallyLine,
 } from "./rules.mjs";
-import { ACCEPTED_ADVISORIES, acceptedIds } from "./accepted.mjs";
+import { ACCEPTED_ADVISORIES, ACCEPTED_DEPRECATIONS, acceptedDeprecationIds, acceptedIds } from "./accepted.mjs";
 import { RUNGS } from "./check.mjs";
 
 // ── fixtures ────────────────────────────────────────────────────────────────
@@ -478,6 +478,31 @@ describe("the accepted set is a set with reasons", () => {
     const ids = acceptedIds();
     expect(ids.size).toBe(Object.keys(ACCEPTED_ADVISORIES).length);
     for (const id of ids) expect(id).toMatch(/^GHSA-/);
+  });
+});
+
+describe("the accepted deprecations are decided by name, with reasons", () => {
+  // Same shape, same rule about counts, a different key: `deprecated:<name>`
+  // is the id the registry rung puts on a deprecation finding, and it is the
+  // NAME because the decision is about the package, not one of its versions.
+  it.each(Object.entries(ACCEPTED_DEPRECATIONS))("%s carries a scope and a written reason", (_id, entry) => {
+    expect(entry.scope).toBe("dev");
+    expect(entry.reason.length).toBeGreaterThan(120);
+  });
+
+  it("is keyed on the ids the registry rung hands to the partition", () => {
+    const ids = acceptedDeprecationIds();
+    expect(ids.size).toBe(Object.keys(ACCEPTED_DEPRECATIONS).length);
+    for (const id of ids) expect(id).toMatch(/^deprecated:[@a-z0-9][^@\s]*$/);
+  });
+
+  it("recognises an accepted deprecation and leaves every other finding open", () => {
+    const decided = { severity: "medium", id: "deprecated:x", title: "t", where: "x@1", why: "", fix: "", evidence: "", source: "s" };
+    const other = { ...decided, id: "deprecated:y", where: "y@1" };
+    const noId = { ...decided, id: undefined };
+    const split = partitionAccepted([decided, other, noId], new Set(["deprecated:x"]));
+    expect(split.accepted).toEqual([decided]);
+    expect(split.findings).toEqual([other, noId]);
   });
 });
 

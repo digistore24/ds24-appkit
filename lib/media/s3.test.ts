@@ -89,6 +89,20 @@ describe("copy — the step that makes the direct path a promise", () => {
     expect(headers["content-type"]).toBe("video/mp4");
   });
 
+  it("🚨 copies only the object that was measured, when head() gave an etag", async () => {
+    // A Response per call: a body can be read once.
+    fetchMock.mockImplementation(
+      async () => new Response("<CopyObjectResult/>", { status: 200, headers: { etag: '"abc"' } }),
+    );
+    const store = createS3Store(SETTINGS);
+    const head = await store.head("pending/a.mp4");
+    expect(head?.etag).toBe('"abc"');
+    await store.copy("pending/a.mp4", "courses/video/a.mp4", "video/mp4", head?.etag);
+
+    const headers = (fetchMock.mock.calls[1]![1] as RequestInit).headers as Record<string, string>;
+    expect(headers["x-amz-copy-source-if-match"]).toBe('"abc"');
+  });
+
   it("🚨 refuses a copy that failed with a 200", async () => {
     // S3 keeps a long copy's connection warm and writes the outcome into the
     // BODY. A status check alone reports success for a copy that did not

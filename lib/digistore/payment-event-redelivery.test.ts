@@ -47,17 +47,18 @@ vi.mock("@/lib/entitlements/manage", () => ({
   openPurchaseGrantByPurchase,
 }));
 
-const { creditTokens, disarmAutoReload, getTokenAccount, setAutoReload } = vi.hoisted(() => ({
+const { creditTokens, disarmReversedMandate, getTokenAccount, setAutoReload } = vi.hoisted(() => ({
   creditTokens: vi.fn(async () => ({ credited: true })),
-  disarmAutoReload: vi.fn(async () => false),
+  disarmReversedMandate: vi.fn(async () => false),
   getTokenAccount: vi.fn(async () => null as unknown),
   setAutoReload: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/tokens/account", () => ({
   creditTokens,
-  disarmAutoReload,
+  disarmReversedMandate,
   getTokenAccount,
   setAutoReload,
+  reverseTokenCredit: vi.fn().mockResolvedValue({ reversed: false, memberId: null, debited: 0, shortfall: 0, balance: 0 }),
 }));
 
 import * as dbModule from "@/db";

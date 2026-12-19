@@ -1476,15 +1476,22 @@ describe("the block is derived and recorded, never stored", () => {
 
   it("guards every WRITE path and no read path", () => {
     const guards = MANAGE.match(/guardSendBlock\(/g) ?? [];
-    // The definition plus the FIVE write paths: start a thread, reply, reply in
-    // an embed, open a private conversation, send a private message.
+    // The definition plus the SIX write paths: start a thread, reply, reply in
+    // an embed, edit a post, open a private conversation, send a private message.
     //
     // ⚠️ Opening a conversation was outside this count for a long time, and the
     // count could not see that — it asks how many callers there are, never
     // whether the set is complete. What closes that gap is the required `act`
     // parameter on `guardSendBlock()`: a write path that forgets the guard is
     // still invisible here, but one that calls it wrongly is a type error.
-    expect(guards.length).toBeGreaterThanOrEqual(6);
+    expect(guards.length).toBeGreaterThanOrEqual(7);
+    // Editing was outside the set until 2026-12-19: a silenced member went on
+    // writing by rewriting an old post. Asserted by name, because a count says
+    // how many and never which.
+    const edit = MANAGE.slice(MANAGE.indexOf("export async function editOwnPost("));
+    const editBody = edit.slice(0, edit.indexOf("\nexport "));
+    expect(editBody).toContain('guardSendBlock(viewer.memberId, "edit")');
+    expect(editBody).toContain("guardGraceLinks(");
 
     // Blocked means silenced, never blinded — no reader asks.
     for (const reader of [

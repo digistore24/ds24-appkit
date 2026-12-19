@@ -170,6 +170,15 @@ describe("the origin of outgoing links in a real environment", () => {
     expect(p.some((m) => /is not a URL/.test(m))).toBe(true);
   });
 
+  it("refuses an http:// APP_URL on a real host — cookies would lose Secure and the magic link its TLS", () => {
+    const p = checkEnvironment({ ...complete, APP_URL: "http://fangfertig.de" });
+    expect(p.some((m) => /is not https:\/\//.test(m))).toBe(true);
+    // The same address with https:// is the whole fix.
+    expect(checkEnvironment({ ...complete, APP_URL: "https://fangfertig.de" })).toEqual([]);
+    // Case does not matter; Auth.js reads the scheme the same way.
+    expect(checkEnvironment({ ...complete, APP_URL: "HTTPS://fangfertig.de" })).toEqual([]);
+  });
+
   it("accepts a local APP_URL — the staging rungs run on one", () => {
     expect(
       checkEnvironment({

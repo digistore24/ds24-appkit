@@ -28,6 +28,7 @@ import { createUploadTicket } from "@/lib/media/manage";
 import { MediaError } from "@/lib/media/rules";
 import { UPLOAD_BUCKET, guardUploadEntry } from "@/lib/media/upload-endpoint";
 import { forgetOne } from "@/lib/rate-limit";
+import { readJsonBody } from "@/lib/request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -65,14 +66,15 @@ export async function POST(request: Request): Promise<Response> {
   // been minted, and there is no way for them to clear it. `forgetOne()` hands
   // back exactly the hit `guardUploadEntry()` recorded; `clearKey()` would turn
   // a broken request into a quota reset.
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
+  // Through a ceiling: mime, filename and a byte count fit in a few hundred
+  // bytes, and a body that will not fit is refused before it is buffered
+  // (`lib/request-body.ts`).
+  const read = await readJsonBody(request, 8 * 1024);
+  if (!read.ok) {
     forgetOne(UPLOAD_BUCKET, memberId);
-    return Response.json({ error: "noFile" }, { status: 400 });
+    return Response.json({ error: "noFile" }, { status: read.reason === "tooLarge" ? 413 : 400 });
   }
-  const fields = (body ?? {}) as Record<string, unknown>;
+  const fields = (read.value ?? {}) as Record<string, unknown>;
   const claimedMime = typeof fields.mime === "string" ? fields.mime : "";
   const filename = typeof fields.filename === "string" ? fields.filename : null;
   const declaredBytes = typeof fields.bytes === "number" ? fields.bytes : NaN;

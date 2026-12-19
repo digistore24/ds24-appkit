@@ -2,11 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Coins, CreditCard, KeyRound } from "lucide-react";
 
-import { auth } from "@/auth";
+import { requireActiveUser } from "@/lib/authz";
 import { entitlementsFor, suspendedKeysFor } from "@/lib/entitlements/manage";
 import { pausedKeys } from "@/lib/entitlements/rules";
 import { getProduct } from "@/lib/digistore/products";
@@ -104,15 +103,14 @@ function planName(productKey: string): string {
 // there is nothing a careless spread could leak. lib/entitlements/leak-guard.test.ts
 // asserts it.
 //
-// NO `revalidate` AND NO `unstable_cache`, deliberately. The page calls `auth()`
+// NO `revalidate` AND NO `unstable_cache`, deliberately. The page calls `requireActiveUser()`
 // and is dynamic for free, which is what makes AC 1 ("next page load") true —
 // and AD-8 forbids caching an entitlement answer at all, because a stored yes
 // survives the chargeback that should have revoked it.
 //
 // A STATIC route (no `[param]` segment), so `node run.mjs smoke` calls it on every run.
 export default async function AccountPage() {
-  const session = await auth();
-  if (!session?.user?.id) redirect("/login");
+  const session = await requireActiveUser();
   const memberId = session.user.id;
 
   const [entitlements, suspended, account, credentials, pendingChange] =

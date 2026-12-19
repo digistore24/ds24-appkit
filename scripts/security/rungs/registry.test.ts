@@ -225,6 +225,15 @@ describe("deprecatedFinding quotes the publisher rather than judging for them", 
     expect(finding?.evidence).toContain("request has been deprecated");
   });
 
+  it("carries an id keyed on the NAME, so a decided deprecation can be accepted", () => {
+    // `deprecated:<name>` and never the version: the decision "stay on eslint 9
+    // until its plugins admit 10" is about the package, and a patch release of
+    // 9 must not re-open it. ../accepted.mjs ACCEPTED_DEPRECATIONS is keyed on it.
+    const finding = deprecatedFinding(ENTRY, "use something else");
+    expect(finding?.id).toBe("deprecated:left-pad");
+    expect(finding?.id).not.toContain(ENTRY.version);
+  });
+
   it("bounds the length, because that string is somebody else's prose", () => {
     const finding = deprecatedFinding(ENTRY, "x".repeat(5000));
     expect(finding?.evidence.length).toBeLessThan(400);

@@ -189,6 +189,11 @@ export const API_KEY_ERROR_CODES = [
   // rather than a stack trace.
   "apiSelfServiceOff",
   "apiPlanRequired",
+  // An impersonation must not leave a credential behind — the same line
+  // `lib/credentials/manage.ts` draws for passwords and addresses. A Bearer key
+  // minted while an operator is signed in as the member outlives the thirty
+  // minutes and appears in no impersonation record.
+  "notWhileImpersonating",
 ] as const;
 
 export type ApiKeyErrorCode = (typeof API_KEY_ERROR_CODES)[number];

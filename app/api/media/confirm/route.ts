@@ -24,6 +24,7 @@ import { currentActiveUser } from "@/lib/authz";
 import { confirmUpload } from "@/lib/media/manage";
 import { MediaError } from "@/lib/media/rules";
 import { guardUploadConfirm } from "@/lib/media/upload-endpoint";
+import { readJsonBody } from "@/lib/request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,12 +48,13 @@ export async function POST(request: Request): Promise<Response> {
     throw error;
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json({ error: "uploadTicketInvalid" }, { status: 400 });
+  // Through a ceiling — a ticket id is a few dozen bytes, and nothing else
+  // belongs in this body (`lib/request-body.ts`).
+  const read = await readJsonBody(request, 4 * 1024);
+  if (!read.ok) {
+    return Response.json({ error: "uploadTicketInvalid" }, { status: read.reason === "tooLarge" ? 413 : 400 });
   }
+  const body = read.value;
   const ticketId = (body as Record<string, unknown> | null)?.ticketId;
   if (typeof ticketId !== "string" || ticketId === "") {
     return Response.json({ error: "uploadTicketInvalid" }, { status: 400 });

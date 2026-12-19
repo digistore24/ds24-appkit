@@ -10,9 +10,12 @@ out/
 coverage/
 *.log
 
-.env
-.env.local
-.env.*.local
+# Every env file but the example — `.env.production` and `.env.bak` hold the
+# same secrets — and the key files that tend to land next to them.
+.env*
+!.env.example
+*.pem
+*.key
 
 .DS_Store
 next-env.d.ts

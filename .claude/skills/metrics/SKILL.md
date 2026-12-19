@@ -230,6 +230,9 @@ something ends there, usually the content.
 ## What comes next
 
 `user-onboarding` builds what the funnel showed was missing; `ux-gateway`
-audits the first five minutes the funnel is measuring. When the numbers say the
+audits the first five minutes the funnel is measuring; `security-gateway`'s
+next pass covers the module's new tables — events keyed on the member are
+personal data, and its privacy check reads `docs/data-protection.md` against
+them. Start it rather than offer it. When the numbers say the
 product does not repeat, that is `docs/retention.md` § 1 and § 5 — a question
 about the product, which no measurement can answer for you.

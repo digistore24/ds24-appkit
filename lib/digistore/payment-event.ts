@@ -43,14 +43,22 @@ import {
   shouldCreditTokens,
   type AttributionReason,
 } from "./attribution";
-import { getProduct, productByDs24Id, type ProductKind } from "./products";
+import {
+  SYNC_ENVS,
+  getProduct,
+  productByDs24Id,
+  productIdsOf,
+  type ProductDef,
+  type ProductKind,
+} from "./products";
 import { chooseGrantTransition } from "@/lib/entitlements/rules";
 import { applyGrantTransition, openPurchaseGrantByPurchase, purchaseGrant } from "@/lib/entitlements/manage";
 import { getTokenPackage } from "@/lib/tokens/packages";
 import {
   creditTokens,
-  disarmAutoReload,
+  disarmReversedMandate,
   getTokenAccount,
+  reverseTokenCredit,
   setAutoReload,
 } from "@/lib/tokens/account";
 import { defaultReloadThreshold } from "@/lib/tokens/rules";
@@ -58,7 +66,23 @@ import { normalizeEmail } from "@/lib/users/rules";
 import { invoiceRowFromIpn } from "./member-billing";
 import { ds24HttpsUrlOrNull } from "./safe-url";
 
+/**
+ * Applies one verified event.
+ *
+ * Steps 2c and 2d may fail without stopping the rest — the order write and the
+ * grant transition matter more — but they may not fail SILENTLY: what they threw
+ * is rethrown once everything else has run, so the route answers 500 and
+ * Digistore24 delivers again. Every step is safe to run twice. Until 2026-12-19
+ * both were logged and swallowed, the comment beside them said "DS24 retries the
+ * whole delivery", and it never did, because it had been told `OK`.
+ */
 export async function onPaymentEvent(body: IpnParams): Promise<void> {
+  const failures: unknown[] = [];
+  await applyPaymentEvent(body, failures);
+  if (failures.length > 0) throw failures[0];
+}
+
+async function applyPaymentEvent(body: IpnParams, failures: unknown[]): Promise<void> {
   // Every field read here is one Digistore24 really sends —
   // ./ipn-fields.test.ts holds that against a captured live message, so a
   // fallback onto a name nobody sends cannot creep back in. Four such names
@@ -120,7 +144,7 @@ export async function onPaymentEvent(body: IpnParams): Promise<void> {
     emailMatches: identified ? [] : await findMembersByEmail(buyerEmail),
   });
 
-  logAttribution(reason, orderId, buyerEmail);
+  logAttribution(reason, orderId);
 
   // What was bought? The identity string names it outright; failing that, the
   // Digistore24 product id is matched against the registry. `null` means
@@ -240,25 +264,39 @@ export async function onPaymentEvent(body: IpnParams): Promise<void> {
   // feature can do, and until now nothing in the app stopped it: the only
   // writer of `autoReloadEnabled: false` was the Member's own switch.
   //
-  // Scoped to the purchase that IS the mandate (`onlyForPurchaseId`), so
-  // reversing an unrelated older order leaves a valid arrangement alone. The
-  // mandate is cleared as well — a reversed purchase must not be re-armable.
-  if ((status === "refunded" || status === "chargeback") && memberId && purchaseId) {
+  // Scoped to the purchase that IS the mandate, so reversing an unrelated older
+  // order leaves a valid arrangement alone — and NOT to a member, because a
+  // refund routinely arrives naming none. The mandate is cleared as well: a
+  // reversed purchase must not be re-armable.
+  const reversed = status === "refunded" || status === "chargeback" ? status : null;
+  if (reversed && purchaseId) {
     try {
-      const disarmed = await disarmAutoReload({
-        memberId,
-        onlyForPurchaseId: purchaseId,
-        clearMandate: true,
-      });
-      if (disarmed) {
+      if (await disarmReversedMandate(purchaseId)) {
+        console.warn(`[ipn] auto top-up disarmed: purchase ${purchaseId} was ${reversed}`);
+      }
+    } catch (err) {
+      console.error("[ipn] could not disarm auto top-up:", err);
+      failures.push(err);
+    }
+  }
+
+  // --- 2d. Money went BACK → the tokens it bought go back too ----------------
+  // The reversal of step 3 below. Keyed on the ORDER alone, which is the only
+  // identifier a refund carries (the same `order_id` as the payment) — whose
+  // account it is comes out of the ledger. `reverseTokenCredit` says why.
+  if (reversed && orderId) {
+    try {
+      const reversal = await reverseTokenCredit({ ds24OrderId: orderId, reason: reversed });
+      if (reversal.reversed) {
         console.warn(
-          `[ipn] auto top-up disarmed for member ${memberId}: purchase ${purchaseId} was ${status}`,
+          `[ipn] order ${orderId} ${reversed}: ${reversal.debited} token(s) taken back from ` +
+            `member ${reversal.memberId ?? "(deleted)"}` +
+            (reversal.shortfall > 0 ? `, ${reversal.shortfall} already spent` : ""),
         );
       }
     } catch (err) {
-      // Never fail the event over this. The order write and the grant
-      // transition matter more, and DS24 retries the whole delivery.
-      console.error("[ipn] could not disarm auto top-up:", err);
+      console.error("[ipn] could not take back the tokens of a reversed order:", err);
+      failures.push(err);
     }
   }
 
@@ -621,11 +659,21 @@ function resolveProduct(
 
   if (named) {
     const def = safeProduct(named);
-    // The named key stands only when it IS the product Digistore24 charged.
-    // No `charged` at all → believe the name: that is the not-yet-synced
-    // product and the product sold outside this registry, both described above.
-    if (def && (!charged || charged.key === def.key)) {
+    // The named key stands only when it IS the product Digistore24 charged — or
+    // when nothing can contradict it, which `nameIsCredible` decides.
+    if (def && (charged ? charged.key === def.key : nameIsCredible(def, body["product_id"]))) {
       return { key: def.key, kind: def.kind };
+    }
+    if (def && !charged) {
+      // The order is still written with its `ds24ProductId`, so a purchase that
+      // was legitimate after all stays recoverable by hand. `console.error` WITH
+      // an Error, for the reason given below.
+      console.error(
+        `[ipn] custom names "${def.key}" but Digistore24 charged product_id ` +
+          `${body["product_id"]}, which this registry does not know — granting nothing`,
+        new Error("custom names a product that was not the one charged"),
+      );
+      return null;
     }
     if (def && charged) {
       // ⚠️ `console.error` WITH an Error object, and not `console.warn`.
@@ -647,6 +695,27 @@ function resolveProduct(
   // grant. Whoever "simplifies" this by reversing the order above fixes one
   // finding and breaks anonymous purchases.
   return charged ? { key: charged.key, kind: charged.kind } : null;
+}
+
+/**
+ * May `custom` name the product when the charged id resolves to nothing?
+ *
+ * 🚨 A buyer can write `custom`: Digistore24 documents appending `?custom=…` to
+ * an ordinary order-form link and returns it in the IPN. So on a connection that
+ * covers more than this app's products (`--products all`), somebody could buy
+ * the vendor's cheapest unrelated product and name this app's dearest plan. Until
+ * 2026-12-19 any unknown id let the name through. Three cases are left, each one
+ * where the registry itself has no better answer:
+ *
+ *   · the payload names no product at all;
+ *   · the named product has no id in ANY environment — the not-yet-synced case;
+ *   · two offerings share the charged id and the named one is among them
+ *     (`productByDs24Id` refuses to guess between them).
+ */
+function nameIsCredible(def: ProductDef, chargedId: string | undefined): boolean {
+  if (!chargedId) return true;
+  const own = SYNC_ENVS.flatMap((env) => Object.values(productIdsOf(def, env)));
+  return own.length === 0 || own.includes(String(chargedId));
 }
 
 /**
@@ -676,14 +745,13 @@ function safeTokenPackage(key: string) {
 function logAttribution(
   reason: AttributionReason,
   orderId: string | undefined,
-  buyerEmail: string | null,
 ) {
   if (reason === "identity" || reason === "email") return;
   // An unresolved reference is more alarming than an anonymous purchase: it
   // means an intent was deleted, or the payload came from elsewhere.
-  console.warn(
-    `[ipn] order ${orderId ?? "?"} unattributed (${reason}) — buyer ${buyerEmail ?? "unknown"}`,
-  );
+  // The order id and not the address: it finds the row, and the host's log is no
+  // place for a buyer's e-mail.
+  console.warn(`[ipn] order ${orderId ?? "?"} unattributed (${reason})`);
 }
 
 /** Creates a subscription or updates status, interval and management links. */
@@ -704,11 +772,17 @@ async function upsertSubscription(
     renewUrl: ds24HttpsUrlOrNull("renew_url", body["renew_url"]),
     rebillingStopUrl: ds24HttpsUrlOrNull("rebilling_stop_url", body["rebilling_stop_url"]),
     invoiceUrl: ds24HttpsUrlOrNull("invoice_url", body["invoice_url"] || body["receipt_url"]),
-    supportUrl: body["support_url"] || null,
+    // Through the same whitelist as the three above: `lib/digistore/safe-url.ts`
+    // promised to cover every URL column this door writes, and these two reach
+    // an `href` on the billing page exactly like `renew_url` does.
+    supportUrl: ds24HttpsUrlOrNull("support_url", body["support_url"]),
     // Digistore24's own interval switch for this purchase. It arrives on the
     // payment and not on later events, so it is fill-only below like the rest
     // of them.
-    switchIntervalUrl: body["switch_pay_interval_url"] || null,
+    switchIntervalUrl: ds24HttpsUrlOrNull(
+      "switch_pay_interval_url",
+      body["switch_pay_interval_url"],
+    ),
   };
   await db
     .insert(subscriptions)

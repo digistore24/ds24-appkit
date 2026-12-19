@@ -74,8 +74,10 @@ Two consequences worth knowing before you go looking for them:
   by the number of instances. That is a known limitation of the single-process
   shape this template ships with, not an oversight.
 - **Members change their own address**, confirmed by a link sent to the new one
-  (`/dashboard/account` → `/account/confirm-email`). Nothing moves until that
-  link is followed, so an abandoned or mistyped request costs nothing and the
+  (`/dashboard/account` → `/account/confirm-email`). Nothing moves until the
+  button on that page is pressed — opening the link alone changes nothing,
+  because mail scanners and link previews open every link — so an abandoned or
+  mistyped request costs nothing and the
   old address keeps working throughout. The confirmation page needs no session —
   the mail is read wherever the inbox is.
 - **Every credential change mails the Member** — set, changed, removed, and the

@@ -33,7 +33,7 @@ describe("the local store", () => {
   it("writes, reads back byte for byte, and reports the size", async () => {
     await store.put("core/upload/2026/07/a.png", bytes, "image/png");
     expect(await store.getBytes("core/upload/2026/07/a.png")).toEqual(bytes);
-    expect(await store.head("core/upload/2026/07/a.png")).toEqual({ bytes: 5 });
+    expect(await store.head("core/upload/2026/07/a.png")).toEqual({ bytes: 5, etag: null });
   });
 
   it("creates the folders a key implies", async () => {

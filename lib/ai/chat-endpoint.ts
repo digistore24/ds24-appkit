@@ -44,7 +44,15 @@
 // completes before the next round's first delta.
 import { LOCALE_LABELS, type Locale } from "@/i18n/config";
 import { hasPlan } from "@/lib/entitlements/manage";
-import { isLimited, record } from "@/lib/rate-limit";
+import { forgetOne, isLimited, record } from "@/lib/rate-limit";
+import { readJsonBody } from "@/lib/request-body";
+
+/**
+ * The most a chat request may weigh. `MAX_MESSAGE_CHARS` bounds the message;
+ * this bounds the envelope around it — conversation id, locale, the JSON
+ * itself — and is generous so that no legitimate client ever meets it.
+ */
+const MAX_CHAT_BODY_BYTES = 64 * 1024;
 import { APP_NAME } from "@/lib/app";
 import { chatConfig, isChatEnabled } from "@/lib/ai/chat-config";
 import { appendTurn, listConversation } from "@/lib/ai/conversation";
@@ -199,16 +207,26 @@ export async function runChatRequest(args: {
 
   // 5. Is the message something we can send? The body is whatever the caller
   //    posted — the form's `maxlength` is not a check.
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return refuse("chatEmptyMessage", 400);
-  }
-  const checked = checkMessage((body as { message?: unknown } | null)?.message);
-  if (!checked.ok) return refuse(checked.code, 400);
-
+  //
+  //    Counted BEFORE the body is read, and read through a ceiling. Both were
+  //    the other way round until 2026-10-29: `request.json()` buffered a body
+  //    of any size, and because `record()` ran only after `checkMessage()`
+  //    passed, a body that failed to parse or was too long was never counted
+  //    at all — the brake did not apply to exactly the request it should have.
+  //    A refused body gives the slot back (`forgetOne()`), as the upload door
+  //    does, so a form bug cannot lock a member out.
   record(CHAT_RATE_BUCKET, memberId, limit);
+  const read = await readJsonBody(request, MAX_CHAT_BODY_BYTES);
+  if (!read.ok) {
+    forgetOne(CHAT_RATE_BUCKET, memberId);
+    return refuse("chatEmptyMessage", read.reason === "tooLarge" ? 413 : 400);
+  }
+  const body = read.value;
+  const checked = checkMessage((body as { message?: unknown } | null)?.message);
+  if (!checked.ok) {
+    forgetOne(CHAT_RATE_BUCKET, memberId);
+    return refuse(checked.code, 400);
+  }
 
   // The question is stored BEFORE the model is asked. If the call then fails,
   // the transcript keeps the question rather than losing what somebody typed —

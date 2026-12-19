@@ -106,6 +106,7 @@ export default {
         session.user.role = (token.role as string) ?? "member";
         session.user.impersonation = {
           id: state.claim.id,
+          operatorId: state.claim.operatorId,
           operatorEmail: state.claim.operatorEmail,
           memberEmail: state.claim.memberEmail ?? (session.user.email ?? null),
           expiresAt: state.claim.expiresAt,

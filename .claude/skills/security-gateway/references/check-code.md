@@ -45,7 +45,9 @@ real mechanism passes it and is exactly what this check is looking for.
 `/account/confirm-email` is authenticated by its single-use token, not by a
 session, because the mail carrying it is read on whichever device holds the
 inbox. Putting it behind `/dashboard` breaks the feature for exactly the person
-it exists for. Leave it.
+it exists for. Leave it. What to check instead: opening the link only LOOKS, and
+a button (a POST) makes the change — for this page and for every mailed link the
+app has grown since. A mail scanner opens them all.
 
 ### IDOR — reaching another member's data
 

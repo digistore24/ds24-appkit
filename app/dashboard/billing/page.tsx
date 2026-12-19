@@ -1,10 +1,9 @@
 // Copyright (c) 2026 Digistore24 Inc, St. Petersburg, USA
 // SPDX-License-Identifier: MIT
 
-import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 
-import { auth } from "@/auth";
+import { requireActiveUser } from "@/lib/authz";
 import { listBillingForMember } from "@/lib/digistore/member-billing";
 import { formatPrice, getProduct } from "@/lib/digistore/products";
 import { getTokenAccount } from "@/lib/tokens/account";
@@ -29,9 +28,7 @@ export async function generateMetadata() {
 // (proxy.ts), and listBillingForMember filters on the member id, never on
 // anything from the request.
 export default async function BillingPage() {
-  const session = await auth();
-  const memberId = session?.user?.id;
-  if (!memberId) redirect("/login");
+  const memberId = (await requireActiveUser()).user.id;
 
   const orders = await listBillingForMember(memberId);
   const t = await getTranslations("billing");

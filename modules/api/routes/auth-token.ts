@@ -50,6 +50,7 @@ import { TOKEN_MINT_BUCKET, TOKEN_MINT_LIMIT, apiError, apiJson } from "@/module
 import { verifyPasswordLogin } from "@/lib/credentials/manage";
 import { hasPlan } from "@/lib/entitlements/manage";
 import { isLimited, record } from "@/lib/rate-limit";
+import { readJsonBody } from "@/lib/request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -83,16 +84,16 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   // 4. The body. Hand predicates, no schema library — the repo's idiom.
-  let body: Record<string, unknown>;
-  try {
-    const parsed: unknown = await request.json();
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-      return apiError("badRequest", "Body must be a JSON object.");
-    }
-    body = parsed as Record<string, unknown>;
-  } catch {
-    return apiError("badRequest", "Body is not valid JSON.");
+  // Through a ceiling, and here it matters most: this door is open to anybody
+  // who can reach the domain (`lib/request-body.ts`).
+  const read = await readJsonBody(request, 8 * 1024);
+  if (!read.ok) {
+    return apiError("badRequest", read.reason === "tooLarge" ? "Body is too large." : "Body is not valid JSON.");
   }
+  if (typeof read.value !== "object" || read.value === null || Array.isArray(read.value)) {
+    return apiError("badRequest", "Body must be a JSON object.");
+  }
+  const body = read.value as Record<string, unknown>;
 
   const { email, password } = body;
   if (typeof email !== "string" || email.trim() === "" || typeof password !== "string") {

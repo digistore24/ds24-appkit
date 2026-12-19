@@ -210,7 +210,8 @@ export const tokenLedger = pgTable(
       .notNull()
       .references(() => tokenAccounts.id, { onDelete: "cascade" }),
     type: tokenLedgerTypeEnum("type").notNull(),
-    // Signed amount: + for topup/refund/upward adjust, − for consume.
+    // Signed amount: + for topup/upward adjust, − for consume and for a
+    // refund (the reversal of a top-up after a refund or chargeback).
     amount: integer("amount").notNull(),
     // Balance after this booking (audit trail).
     balanceAfter: integer("balance_after").notNull(),
@@ -244,8 +245,15 @@ export const tokenLedger = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [
-    // A paid package (ds24OrderId) must only ever be credited once.
-    unique("token_ledger_topup_order").on(t.accountId, t.ds24OrderId),
+    // Per order, one row of each type: credited once, taken back once.
+    //
+    // 🚨 `type` is in the key, and without it a refund could not be booked at
+    // all. The reversal carries the same order id as the top-up it reverses, so
+    // on (account, order) alone Postgres refused EVERY one of them with a 23505
+    // — from 2026-10-29, when `reverseTokenCredit` was written against a mocked
+    // database, until 2026-12-19, when somebody ran it against a real one. The
+    // refunded buyer kept the tokens, and the IPN answered OK.
+    unique("token_ledger_order_type").on(t.accountId, t.ds24OrderId, t.type),
     // ...and once GLOBALLY, not merely once per account.
     //
     // The composite key above is only as stable as the ACCOUNT is, and it is

@@ -30,9 +30,12 @@ there.
 
 ### The rest of the check, by hand
 
-**Run the tools you have.** `gitleaks detect --source . --verbose` if it is on
-the machine — the template ships a `.gitleaks.toml` for it. Otherwise work from
-`git grep` and the checks below; the discipline does not depend on the tool.
+**The tools already ran.** `node run.mjs security-check` is where gitleaks
+runs when it is on the machine — the `secrets-history` rung, with the
+template's `.gitleaks.toml` and **always `--redact`**, so no value reaches the
+terminal or the transcript. Do not run it by hand without `--redact`; what the
+rung could not do it says in its `⏭` block. From here work from `git grep` and
+the checks below; the discipline does not depend on the tool.
 
 **Skip these without further checking** — they are not secrets:
 
@@ -61,7 +64,10 @@ git grep '<distinctive tail of the value>'                    # in the tree now?
 git log -p --all -S '<distinctive tail of the value>' -- <file>   # ever in history?
 ```
 
-Search a distinctive tail, not the whole key. Then:
+Search a distinctive tail, not the whole key — and 🚨 **the tail is the most of
+the value that may ever appear in the chat, a report or a command line**: a
+secret that lands in a transcript is a secret that has to be rotated
+(CLAUDE.md → *STOP criteria*). Then:
 
 | In the tree now | In history | Rotated | Verdict |
 |---|---|---|---|
@@ -141,7 +147,7 @@ its key was valid — measured, npm 9.9.4 refuses and npm 10.9.9 answers on the
 same install. **Do not report it as a supply-chain finding and do not report it
 as the registry being down.** It goes into `Checks:` as
 `(signatures: skipped — npm too old for the registry's current keys)`, with the
-one-line remedy, exactly as `history` does for a missing `gitleaks`.
+one-line remedy, exactly as `secrets-history` does for a missing `gitleaks`.
 
 **`registry`** asks the public registry and deps.dev about the app's **direct**
 dependencies for three facts: the resolved version was published inside a

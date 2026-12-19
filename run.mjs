@@ -76,7 +76,7 @@ const TASKS = {
     everyday: true,
     help: "Start everything: DB + migrations + app (http://localhost:3000)",
     needs: ["env", "node_modules", "hooks", "db-up", "db-migrate"],
-    run: (_args, { port }) => app.start(port),
+    run: (args, { port }) => app.start(port, { lan: args.includes("--lan") }),
   },
   stop: {
     group: "Start / Stop",
@@ -109,7 +109,7 @@ const TASKS = {
     group: "Start / Stop",
     help: "Run the app in the foreground (logs straight in the terminal)",
     needs: ["env", "node_modules", "db-up", "db-migrate"],
-    run: (_args, { port }) => app.dev(port),
+    run: (args, { port }) => app.dev(port, { lan: args.includes("--lan") }),
   },
 
   // ── Tests & quality ───────────────────────────────────────────────────────
@@ -197,7 +197,7 @@ const TASKS = {
   },
   "security-check": {
     group: "Tests & quality",
-    help: "What is known to be wrong with what this app runs — a ladder of checks, and a rung that could not look says so (--json)",
+    help: "What is known to be wrong with what this app runs — a ladder of checks, and a rung that could not look says so (--json, --url https://…, --only secrets,invisible-text)",
     // No `needs`: it reads the lockfile and asks npm. "Is this safe?" gets asked
     // in a half-set-up project — the same argument `legal-check` and `ux-check`
     // carry above — and the ladder is built for it: a rung that cannot look

@@ -111,6 +111,8 @@ export interface SessionImpersonation {
    * to half an hour after somebody left.
    */
   id: string;
+  /** Who is really at the keyboard — `currentActiveUser()` re-asks the database about them. */
+  operatorId: string;
   operatorEmail: string | null;
   memberEmail: string | null;
   expiresAt: number;

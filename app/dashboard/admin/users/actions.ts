@@ -30,6 +30,7 @@ import {
   deleteUser,
   findUser,
 } from "@/lib/users/manage";
+import { recordAdminAct } from "@/lib/setup/manage";
 import { UserError, canImpersonate, type Actor } from "@/lib/users/rules";
 
 const PAGE = "/dashboard/admin/users";
@@ -110,6 +111,13 @@ export async function setRoleAction(
       return { error: t("invalidRole"), ok: null };
     }
     await setUserRole(me, id, role);
+    await recordAdminAct({
+      ownerId: me.id,
+      tool: "admin:set-role",
+      target: (await findUser(id))?.email ?? null,
+      subjectMemberId: id,
+      role,
+    });
     revalidatePath(PAGE);
     const t = await getTranslations("users");
     return { error: null, ok: t("roleChanged") };
@@ -143,11 +151,14 @@ export async function setEmailAction(
 ): Promise<ActionState> {
   try {
     const me = await actor();
-    const email = await setUserEmail(
-      me,
-      String(formData.get("id") ?? ""),
-      formData.get("email"),
-    );
+    const id = String(formData.get("id") ?? "");
+    const email = await setUserEmail(me, id, formData.get("email"));
+    await recordAdminAct({
+      ownerId: me.id,
+      tool: "admin:set-email",
+      target: email,
+      subjectMemberId: id,
+    });
     revalidatePath(PAGE);
     const t = await getTranslations("users");
     return { error: null, ok: t("emailChanged", { email }) };
