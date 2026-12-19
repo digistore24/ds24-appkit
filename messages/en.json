@@ -32,7 +32,8 @@
     "groupOperator": "Operator",
     "purchases": "Purchases",
     "aiCosts": "AI costs",
-    "impersonations": "Access log"
+    "impersonations": "Access log",
+    "launch": "Launch check"
   },
   "shell": {
     "openNavigation": "Open navigation",
@@ -221,7 +222,10 @@
     "impersonationsCta": "View access records",
     "moduleSurfacesTitle": "From your modules",
     "moduleSurfacesBody": "Operator pages this app has because a module brought them. What stands here follows config/modules.json — not a list kept in this page.",
-    "moduleSurfaceCta": "Open"
+    "moduleSurfaceCta": "Open",
+    "launchTitle": "Launch check",
+    "launchBody": "What is set up, what has been tested and the next step — plus how this app stands right now.",
+    "launchCta": "Open launch check"
   },
   "users": {
     "title": "Users",
@@ -914,5 +918,34 @@
     "blockedClose": "Hide",
     "consentBody": "This content comes from {name}. If you load it, {name} learns your IP address and can store data on your device.",
     "consentAction": "Load content from {name}"
+  },
+  "launch": {
+    "title": "Launch check",
+    "description": "From prototype to sale: what is set up, what has been tested and what comes next.",
+    "progressTitle": "Progress",
+    "progressBody": "Your project's four phases and how many required steps in each are done.",
+    "phaseCount": "{done} of {steps}",
+    "nextTitle": "Next",
+    "nextNone": "Every required step is done.",
+    "journeyHint": "The whole list, with reasons: <code>node run.mjs journey</code>",
+    "progressElsewhere": "Build progress lives in your project folder, not on the server: <code>node run.mjs journey</code>",
+    "testedTitle": "Tested",
+    "testedBody": "What a command has actually tried out — not just set up.",
+    "testedNoneTitle": "Nothing tested yet",
+    "testedNoneBody": "Set up does not yet mean a purchase unlocks anything. Try it without a tunnel and without signing in: <code>node run.mjs ds24-ipn-simulate --product …</code>",
+    "testedAt": "tested on {date}",
+    "proofPurchaseLocal": "A simulated purchase unlocked access on this machine",
+    "proofLiveIpnProd": "The live app accepts Digistore24's signature",
+    "liveTitle": "This app, right now",
+    "liveBody": "What this running app itself says about payment notifications, mail and files.",
+    "ipnTitle": "Payment notifications (IPN)",
+    "ipnLast": "last on {date}",
+    "ipnNever": "none received yet",
+    "mailTitle": "Sign-in mail",
+    "mediaTitle": "File storage",
+    "state_ok": "fine",
+    "state_finding": "problem",
+    "state_unchecked": "not checked",
+    "liveHint": "Details about the live app: <code>node run.mjs health --url https://…</code>"
   }
 }

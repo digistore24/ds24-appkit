@@ -23,6 +23,7 @@
 import "../lib/env.mjs";
 import { flagsFrom } from "../lib/args.mjs";
 import { capture } from "../lib/proc.mjs";
+import { recordProof } from "../dev/proofs.mjs";
 import { urlOrigin } from "../../lib/auth/auth-url.mjs";
 import {
   HOST_KEYS,
@@ -144,6 +145,8 @@ async function waitForAcceptance({ once }) {
     }
     verdict = probeVerdict(status, text);
     if (verdict === "ok") {
+      // What `journey` shows as "tested" for going live (scripts/dev/proofs.mjs).
+      if (target === "prod") recordProof("live-ipn-prod");
       console.log(`✓ ${url}: ${VERDICT_TEXT.ok}`);
       console.log(
         "  Last proof, at Digistore24: \"Test connection\" on the IPN, then one real test purchase (go-live §5).",

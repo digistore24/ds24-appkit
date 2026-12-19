@@ -32,7 +32,8 @@
     "groupOperator": "Operador",
     "purchases": "Compras",
     "aiCosts": "Costes de IA",
-    "impersonations": "Accesos"
+    "impersonations": "Accesos",
+    "launch": "Lanzamiento"
   },
   "shell": {
     "openNavigation": "Abrir la navegación",
@@ -221,7 +222,10 @@
     "impersonationsCta": "Ver accesos",
     "moduleSurfacesTitle": "De tus módulos",
     "moduleSurfacesBody": "Páginas de operador que esta app tiene porque un módulo las ha traído. Lo que aparece aquí depende de config/modules.json, no de una lista guardada en esta página.",
-    "moduleSurfaceCta": "Abrir"
+    "moduleSurfaceCta": "Abrir",
+    "launchTitle": "Chequeo de lanzamiento",
+    "launchBody": "Qué está configurado, qué se ha probado y el siguiente paso, más el estado actual de esta app.",
+    "launchCta": "Abrir el chequeo"
   },
   "users": {
     "title": "Usuarios",
@@ -914,5 +918,34 @@
     "blockedClose": "Ocultar",
     "consentBody": "Este contenido viene de {name}. Si lo cargas, {name} conocerá tu dirección IP y podrá guardar datos en tu dispositivo.",
     "consentAction": "Cargar contenido de {name}"
+  },
+  "launch": {
+    "title": "Chequeo de lanzamiento",
+    "description": "Del prototipo a la venta: qué está configurado, qué se ha probado y qué viene después.",
+    "progressTitle": "Progreso",
+    "progressBody": "Las cuatro fases de tu proyecto y cuántos pasos obligatorios de cada una están hechos.",
+    "phaseCount": "{done} de {steps}",
+    "nextTitle": "Lo siguiente",
+    "nextNone": "Todos los pasos obligatorios están hechos.",
+    "journeyHint": "La lista completa, con motivos: <code>node run.mjs journey</code>",
+    "progressElsewhere": "El progreso de la construcción está en tu carpeta del proyecto, no en el servidor: <code>node run.mjs journey</code>",
+    "testedTitle": "Probado",
+    "testedBody": "Lo que un comando ha comprobado de verdad, no solo configurado.",
+    "testedNoneTitle": "Aún no hay nada probado",
+    "testedNoneBody": "Configurado no significa todavía que una compra desbloquee algo. Pruébalo sin túnel y sin iniciar sesión: <code>node run.mjs ds24-ipn-simulate --product …</code>",
+    "testedAt": "probado el {date}",
+    "proofPurchaseLocal": "Una compra simulada dio acceso en este equipo",
+    "proofLiveIpnProd": "La app en producción acepta la firma de Digistore24",
+    "liveTitle": "Esta app, ahora",
+    "liveBody": "Lo que esta app en marcha dice sobre las notificaciones de pago, el correo y los archivos.",
+    "ipnTitle": "Notificaciones de pago (IPN)",
+    "ipnLast": "la última el {date}",
+    "ipnNever": "aún no se ha recibido ninguna",
+    "mailTitle": "Correo de inicio de sesión",
+    "mediaTitle": "Almacenamiento de archivos",
+    "state_ok": "correcto",
+    "state_finding": "problema",
+    "state_unchecked": "sin comprobar",
+    "liveHint": "Detalles de la app en producción: <code>node run.mjs health --url https://…</code>"
   }
 }

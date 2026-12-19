@@ -17,9 +17,19 @@
 // The lifecycle follows scripts/dev/app.mjs, and for the same reasons
 // (CLAUDE.md → Three systems): remember the PID in .dev/, spawn detached, and
 // ask the database whether it is up rather than hunt for it in a process table.
-import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
-import { resolve } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { spawn } from "node:child_process";
 import { portInUse } from "../dev/ports.mjs";
@@ -142,13 +152,111 @@ async function installPackage() {
   if (!existsSync(manifest)) {
     writeFileSync(manifest, `${JSON.stringify({ name: "pg-runtime", private: true }, null, 2)}\n`);
   }
-  const code = await runNpm(["install", "--no-save", "--no-audit", "--no-fund", "--prefix", PG_RUNTIME_DIR, PACKAGE]);
+  // 🚨 `--ignore-scripts`, and the symlink step below is the other half of it:
+  // the platform package ships its libraries under their VERSIONED names only
+  // (`libzstd.1.5.7.dylib`) and creates the names the binaries actually link
+  // against (`libzstd.1.dylib`) in a `postinstall`. Whether npm runs that
+  // script stopped being our decision: npm 11.16 warns "not yet covered by
+  // allowScripts" and still runs it, npm 12 says "blocked" and does not — and
+  // npm 12 is what npm offers every customer in its own update notice. Blocked,
+  // the binaries are unloadable: `postgres --version` alone dies with
+  // `dyld: Library not loaded: @loader_path/../lib/libzstd.1.dylib`, so the
+  // Docker-less database is simply gone, on the system most likely to be
+  // Docker-less (measured on macOS 27.3 arm64 with npm 11.16 and 12.2.3,
+  // 2026-12-19). So the job gets ONE owner, ours: npm runs no install code
+  // here, and `hydrateRuntimeSymlinks()` does the work where we can see it fail.
+  const code = await runNpm([
+    "install",
+    "--no-save",
+    "--no-audit",
+    "--no-fund",
+    "--ignore-scripts",
+    "--prefix",
+    PG_RUNTIME_DIR,
+    PACKAGE,
+  ]);
   if (code !== 0) {
     throw new Error(
       `✗ ${PACKAGE} could not be installed.\n` +
         "  Without it there is no database on this machine. Either fix the npm\n" +
         "  error above, or use Docker instead (DB_DRIVER=docker in .env).",
     );
+  }
+  hydrateRuntimeSymlinks();
+}
+
+/**
+ * Create the library links the platform package's own `postinstall` would have
+ * created, from the list it ships in `native/pg-symlinks.json`.
+ *
+ * Idempotent on purpose — it is also run before a start, so a runtime folder
+ * installed by an older npm (which DID run the script) passes straight through,
+ * and one whose links were lost is repaired rather than diagnosed by dyld.
+ * Every platform package is walked rather than the one for this machine, and a
+ * missing list is not an error: the Windows package ships none, because there
+ * the libraries sit beside the binaries under the names they are linked against.
+ *
+ * Exported for `scripts/setup.test.ts`, which runs it over a made-up package.
+ */
+export function hydrateRuntimeSymlinks() {
+  const scope = resolve(PG_RUNTIME_DIR, "node_modules", "@embedded-postgres");
+  if (!existsSync(scope)) return { created: 0, failed: [] };
+
+  const failed = [];
+  let created = 0;
+
+  for (const name of readdirSync(scope)) {
+    const base = resolve(scope, name);
+    const list = resolve(base, "native", "pg-symlinks.json");
+    if (!existsSync(list)) continue;
+
+    let entries;
+    try {
+      entries = JSON.parse(readFileSync(list, "utf8"));
+    } catch {
+      continue; // not our file to repair — the start below says what is broken
+    }
+    if (!Array.isArray(entries)) continue;
+
+    for (const entry of entries) {
+      if (!entry?.source || !entry?.target) continue;
+      const link = resolve(base, entry.target);
+      if (linkExists(link)) continue;
+      // Relative to the folder the link sits in, so moving the whole tree —
+      // which `.dev/` invites — does not break it. Same shape as upstream's,
+      // without its `process.chdir()`: that is global state in a script the
+      // app also imports.
+      const points = relative(dirname(link), resolve(base, entry.source));
+      try {
+        symlinkSync(points, link);
+        created += 1;
+      } catch (error) {
+        if (!linkExists(link)) failed.push(`${entry.target} (${error.code || error.message})`);
+      }
+    }
+  }
+
+  if (failed.length > 0) {
+    throw new Error(
+      `✗ The database's own libraries could not be linked in ${PG_RUNTIME_DIR}.\n` +
+        "  Postgres cannot start without them, and would fail with an unreadable\n" +
+        "  dynamic-loader error instead of this sentence. What failed:\n" +
+        failed.map((line) => `     ${line}`).join("\n") +
+        "\n\n  Either delete the folder and run the command again, or use Docker\n" +
+        "  instead (DB_DRIVER=docker in .env).",
+    );
+  }
+
+  return { created, failed };
+}
+
+/** Does this path exist AS A PATH — a dangling symlink included? */
+function linkExists(path) {
+  try {
+    lstatSync(path);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -175,6 +283,11 @@ export async function localUp() {
   }
 
   if (!packageInstalled()) await installPackage();
+  // Also on an EXISTING folder: one installed by an npm that ran the package's
+  // postinstall is already complete and this costs 17 lstat calls, while one
+  // whose links never got made — or got lost with a copied .dev/ — is repaired
+  // here instead of killing the server with a dynamic-loader error.
+  hydrateRuntimeSymlinks();
 
   mkdirSync(DATA_DIR, { recursive: true });
   // "w", not "a": each start gets a fresh log, so a failed start shows this

@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { Users, Receipt, Coins, KeyRound, LogIn, ArrowRight } from "lucide-react";
+import { Users, Receipt, Coins, KeyRound, LogIn, ArrowRight, Rocket } from "lucide-react";
 
 import { requireOwner } from "@/lib/authz";
 import { MODULE_NAV } from "@/lib/modules/nav-registry";
@@ -55,6 +55,24 @@ export default async function AdminPage() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <div className="bg-primary/10 text-primary mb-2 grid size-9 place-items-center rounded-lg">
+              <Rocket aria-hidden className="size-4.5" />
+            </div>
+            <CardTitle>{t("launchTitle")}</CardTitle>
+            <CardDescription>{t("launchBody")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild>
+              <Link href="/dashboard/admin/launch">
+                {t("launchCta")}
+                <ArrowRight aria-hidden />
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader>
             <div className="bg-primary/10 text-primary mb-2 grid size-9 place-items-center rounded-lg">

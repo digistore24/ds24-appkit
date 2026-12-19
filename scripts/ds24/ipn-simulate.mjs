@@ -20,6 +20,7 @@
 import "../lib/env.mjs";
 import { flagsFrom } from "../lib/args.mjs";
 import { connectUtc } from "../lib/pg-utc.mjs";
+import { recordProof } from "../dev/proofs.mjs";
 import { readProducts } from "./_products.mjs";
 import { appPort } from "./_tunnel.mjs";
 import {
@@ -147,6 +148,8 @@ async function main() {
     return;
   }
   if (active.length > 0) {
+    // What `journey` shows as "tested" for the payment step (scripts/dev/proofs.mjs).
+    recordProof("purchase-local");
     console.log(`  ✓ ${email} now has "${productKey}". Open /dashboard as that account to see it.`);
     console.log(`  End it again: node run.mjs ds24-ipn-simulate --refund --order ${orderId}`);
   } else if (order?.status === "refunded") {

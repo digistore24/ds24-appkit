@@ -32,7 +32,8 @@
     "groupOperator": "Betreiber",
     "purchases": "Käufe",
     "aiCosts": "KI-Kosten",
-    "impersonations": "Zugriffe"
+    "impersonations": "Zugriffe",
+    "launch": "Start-Check"
   },
   "shell": {
     "openNavigation": "Navigation öffnen",
@@ -221,7 +222,10 @@
     "impersonationsCta": "Zugriffe ansehen",
     "moduleSurfacesTitle": "Aus deinen Modulen",
     "moduleSurfacesBody": "Betreiber-Seiten, die diese App durch installierte Module hat. Was hier steht, hängt an config/modules.json — nicht an einer Liste in dieser Seite.",
-    "moduleSurfaceCta": "Öffnen"
+    "moduleSurfaceCta": "Öffnen",
+    "launchTitle": "Start-Check",
+    "launchBody": "Was eingerichtet ist, was getestet wurde und der nächste Schritt — plus der Zustand dieser App gerade.",
+    "launchCta": "Start-Check öffnen"
   },
   "users": {
     "title": "Benutzer",
@@ -914,5 +918,34 @@
     "blockedClose": "Ausblenden",
     "consentBody": "Dieser Inhalt kommt von {name}. Wenn du ihn lädst, erfährt {name} deine IP-Adresse und kann Daten auf deinem Gerät speichern.",
     "consentAction": "Inhalt von {name} laden"
+  },
+  "launch": {
+    "title": "Start-Check",
+    "description": "Vom Prototyp zum Verkauf: was eingerichtet ist, was schon getestet wurde und was als Nächstes kommt.",
+    "progressTitle": "Fortschritt",
+    "progressBody": "Die vier Phasen deines Projekts und wie viele Pflichtschritte darin erledigt sind.",
+    "phaseCount": "{done} von {steps}",
+    "nextTitle": "Als Nächstes",
+    "nextNone": "Alle Pflichtschritte sind erledigt.",
+    "journeyHint": "Die ganze Liste mit Begründung: <code>node run.mjs journey</code>",
+    "progressElsewhere": "Der Bau-Fortschritt steht in deinem Projektordner, nicht auf dem Server: <code>node run.mjs journey</code>",
+    "testedTitle": "Getestet",
+    "testedBody": "Was ein Befehl nachweislich ausprobiert hat — nicht nur eingerichtet.",
+    "testedNoneTitle": "Noch nichts getestet",
+    "testedNoneBody": "Eingerichtet heißt noch nicht, dass ein Kauf freischaltet. Probier es ohne Tunnel und ohne Login: <code>node run.mjs ds24-ipn-simulate --product …</code>",
+    "testedAt": "getestet am {date}",
+    "proofPurchaseLocal": "Ein simulierter Kauf hat auf diesem Rechner freigeschaltet",
+    "proofLiveIpnProd": "Die Live-App nimmt die Signatur von Digistore24 an",
+    "liveTitle": "Diese App, jetzt",
+    "liveBody": "Was diese laufende App selbst über Kaufmeldungen, Mailversand und Dateien sagt.",
+    "ipnTitle": "Kaufmeldungen (IPN)",
+    "ipnLast": "zuletzt am {date}",
+    "ipnNever": "noch keine empfangen",
+    "mailTitle": "Anmelde-Mails",
+    "mediaTitle": "Dateispeicher",
+    "state_ok": "in Ordnung",
+    "state_finding": "Problem",
+    "state_unchecked": "nicht geprüft",
+    "liveHint": "Einzelheiten zur Live-App: <code>node run.mjs health --url https://…</code>"
   }
 }

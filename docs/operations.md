@@ -50,7 +50,8 @@ node run.mjs journey --json   # the same facts, for an agent
 
 The four phases, every step in them, what state each one is in and **why** —
 read off this app's own files on every call. It measures nothing, asks no network and
-**writes nothing at all**: there is no cache, no stamp, no "last seen" file. What
+**writes nothing at all**: there is no cache, no stamp, no "last seen" file (the
+proofs below are written by the commands that measured them, never by `journey`). What
 proves a step done is a file that is already there, so a derived answer can never
 be stale, and a cache of a cache would be a second truth with its own TTL.
 
@@ -66,6 +67,19 @@ command exists rather than a paragraph somewhere:
 - **A step that needs a module names the `module add` that would
   install it** — and a module list it could not READ says *could not look*, never
   *not installed*.
+- **Set up and TESTED are two different answers.** A step is *done* when the
+  files say it is set up; when a command has also PROVED it works, the row adds
+  *"tested 2026-12-19: a simulated purchase unlocked access on this machine"*.
+  Two commands write such a proof, at the moment they pass:
+  `ds24-ipn-simulate` (step 2.2 — the app's half of a purchase) and
+  `ds24-ipn-secrets --env prod` (step 3.2 — the live app accepts Digistore24's
+  signature). A proof never ticks a step by itself, and it is kept in
+  `.dev/proofs.json` — ids and dates, nothing else, local to this machine.
+  **The same picture is a page for the operator**: `/dashboard/admin/launch`
+  (owner only) shows the phases with their required steps, the next step, the
+  proofs, and — in every environment — what the running app says about its
+  payment notifications, mail and files. Progress and proofs show in DEV only:
+  on a host there is no project folder to read them from.
 - **The ten optional extras are a count and a question**, not ten rows. A shelf
   offered in order is a checklist, and a checklist is how somebody ends up
   building a mobile app for a product nobody has bought yet. Ask *"what else can

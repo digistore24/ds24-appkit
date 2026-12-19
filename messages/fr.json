@@ -32,7 +32,8 @@
     "groupOperator": "Opérateur",
     "purchases": "Achats",
     "aiCosts": "Coûts de l'IA",
-    "impersonations": "Accès"
+    "impersonations": "Accès",
+    "launch": "Lancement"
   },
   "shell": {
     "openNavigation": "Ouvrir la navigation",
@@ -221,7 +222,10 @@
     "impersonationsCta": "Voir les accès",
     "moduleSurfacesTitle": "Depuis tes modules",
     "moduleSurfacesBody": "Les pages opérateur que cette app possède parce qu'un module les a apportées. Ce qui figure ici dépend de config/modules.json — pas d'une liste tenue dans cette page.",
-    "moduleSurfaceCta": "Ouvrir"
+    "moduleSurfaceCta": "Ouvrir",
+    "launchTitle": "Contrôle de lancement",
+    "launchBody": "Ce qui est configuré, ce qui a été testé et la prochaine étape — plus l'état actuel de cette app.",
+    "launchCta": "Ouvrir le contrôle"
   },
   "users": {
     "title": "Utilisateurs",
@@ -914,5 +918,34 @@
     "blockedClose": "Masquer",
     "consentBody": "Ce contenu vient de {name}. Si tu le charges, {name} connaîtra ton adresse IP et pourra enregistrer des données sur ton appareil.",
     "consentAction": "Charger le contenu de {name}"
+  },
+  "launch": {
+    "title": "Contrôle de lancement",
+    "description": "Du prototype à la vente : ce qui est configuré, ce qui a été testé et la prochaine étape.",
+    "progressTitle": "Avancement",
+    "progressBody": "Les quatre phases de ton projet et le nombre d'étapes obligatoires terminées dans chacune.",
+    "phaseCount": "{done} sur {steps}",
+    "nextTitle": "Prochaine étape",
+    "nextNone": "Toutes les étapes obligatoires sont terminées.",
+    "journeyHint": "La liste complète, avec les raisons : <code>node run.mjs journey</code>",
+    "progressElsewhere": "L'avancement de la construction se trouve dans ton dossier de projet, pas sur le serveur : <code>node run.mjs journey</code>",
+    "testedTitle": "Testé",
+    "testedBody": "Ce qu'une commande a réellement essayé — pas seulement configuré.",
+    "testedNoneTitle": "Rien de testé pour l'instant",
+    "testedNoneBody": "Configuré ne veut pas encore dire qu'un achat débloque quelque chose. Essaie sans tunnel et sans connexion : <code>node run.mjs ds24-ipn-simulate --product …</code>",
+    "testedAt": "testé le {date}",
+    "proofPurchaseLocal": "Un achat simulé a débloqué l'accès sur cette machine",
+    "proofLiveIpnProd": "L'app en production accepte la signature de Digistore24",
+    "liveTitle": "Cette app, maintenant",
+    "liveBody": "Ce que cette app en marche dit elle-même des notifications de paiement, des e-mails et des fichiers.",
+    "ipnTitle": "Notifications de paiement (IPN)",
+    "ipnLast": "la dernière le {date}",
+    "ipnNever": "aucune reçue pour l'instant",
+    "mailTitle": "E-mails de connexion",
+    "mediaTitle": "Stockage de fichiers",
+    "state_ok": "en ordre",
+    "state_finding": "problème",
+    "state_unchecked": "non vérifié",
+    "liveHint": "Détails sur l'app en production : <code>node run.mjs health --url https://…</code>"
   }
 }

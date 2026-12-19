@@ -14,8 +14,21 @@
 // All three are the kind of mistake that passes review, passes the tests that
 // exist, and then greets one Windows user with a dead end.
 import { describe, expect, it } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { DEPLOY_HOSTS, FIXES, PLATFORMS, fixLine, render } from "./dev/doctor.mjs";
 import { DB_DRIVERS } from "./db/driver.mjs";
 import { PROFILE_FILE, readAgentProfile } from "./dev/agent-configs.mjs";
@@ -296,12 +309,108 @@ describe("both database drivers are handled", () => {
     // (field report 2026-11). Both halves: the fetch targets the runtime
     // folder, and the server never resolves the package from the app.
     const src = read("scripts/db/local.mjs");
-    const install = src.match(/runNpm\(\[([^\]]*)\]\)/)![1];
+    // Whitespace-normalised: the claim is the ARGUMENT PAIR, not the line it
+    // happens to be wrapped on — the array grew past one line in 2026-12.
+    const install = src.match(/runNpm\(\[([^\]]*)\]\)/)![1].replace(/\s+/g, " ");
     expect(install).toContain('"--prefix", PG_RUNTIME_DIR');
     expect(src).toMatch(/PG_RUNTIME_DIR = `\$\{DEV_DIR\}\/pg-runtime`/);
     const server = read("scripts/db/local-server.mjs");
     expect(server).not.toMatch(/from\s+["']embedded-postgres["']/);
     expect(server).toContain("loadEmbeddedPostgres()");
+  });
+
+  it("🚨 npm runs none of the package's install scripts, and we do that job instead", () => {
+    // The platform package ships its libraries under VERSIONED names only and
+    // creates the names the binaries link against in a `postinstall`. Whether
+    // npm runs it stopped being our decision: 11.16 warns and still runs it,
+    // 12 blocks it — and blocked, `postgres --version` alone dies with
+    // "dyld: Library not loaded: @loader_path/../lib/libzstd.1.dylib", i.e. the
+    // Docker-less database is gone on the system most likely to be Docker-less
+    // (measured on macOS 27.3 arm64, npm 11.16 and 12.2.3, 2026-12-19). Both
+    // halves of the one rule: npm runs nothing, and we link them ourselves.
+    const src = read("scripts/db/local.mjs");
+    const install = src.match(/runNpm\(\[([^\]]*)\]\)/)![1];
+    expect(install).toContain('"--ignore-scripts"');
+    expect(src).toContain("function hydrateRuntimeSymlinks(");
+    expect(src).toMatch(/symlinkSync\(/);
+  });
+
+  it("🚨 and the links are repaired before a start, not only after an install", () => {
+    // A folder installed by an npm that DID run the postinstall must keep
+    // working, and one whose links never got made must heal rather than be
+    // diagnosed by the dynamic loader three layers down. So the pass runs on
+    // every `localUp()`, not just behind the `packageInstalled()` branch.
+    const src = read("scripts/db/local.mjs");
+    const up = src.slice(src.indexOf("export async function localUp("));
+    expect(up).toContain("hydrateRuntimeSymlinks()");
+    // And it must say what went wrong in words, because the alternative is dyld.
+    expect(src).toContain("could not be linked in");
+  });
+
+  it("🚨 and the links it makes lead to the library, also over a folder that is half done", () => {
+    // The two tests above read the SOURCE; this one runs it, over a folder
+    // shaped like the platform package. In a child process with its own cwd,
+    // because the runtime folder is relative to it — so the REAL default path
+    // is what gets walked, not a fixture path handed in.
+    const dir = mkdtempSync(path.join(tmpdir(), "pg-links-"));
+    try {
+      const base = path.join(dir, ".dev/pg-runtime/node_modules/@embedded-postgres/some-platform");
+      const lib = path.join(base, "native/lib");
+      mkdirSync(lib, { recursive: true });
+      writeFileSync(path.join(lib, "libzstd.1.5.7.dylib"), "the library");
+      writeFileSync(
+        path.join(base, "native/pg-symlinks.json"),
+        JSON.stringify(
+          ["libzstd.dylib", "libzstd.1.dylib"].map((name) => ({
+            source: "native/lib/libzstd.1.5.7.dylib",
+            target: `native/lib/${name}`,
+          })),
+        ),
+      );
+      const url = pathToFileURL(path.join(ROOT, "scripts/db/local.mjs")).href;
+      const run = () =>
+        spawnSync(
+          process.execPath,
+          [
+            "--input-type=module",
+            "-e",
+            `const m = await import(${JSON.stringify(url)});` +
+              "try { console.log(JSON.stringify(m.hydrateRuntimeSymlinks())); }" +
+              "catch (e) { console.log(e.message); }",
+          ],
+          { cwd: dir, encoding: "utf8" },
+        );
+
+      // A Windows account without Developer Mode may not create links at all.
+      // The real package ships no list there, so nothing is lost — and what is
+      // left to measure is that the refusal is a sentence.
+      let mayLink = true;
+      try {
+        symlinkSync("libzstd.1.5.7.dylib", path.join(lib, "probe"));
+      } catch {
+        mayLink = false;
+      }
+      if (!mayLink) {
+        expect(run().stdout).toContain("could not be linked in");
+        return;
+      }
+
+      const first = run();
+      expect(first.stdout, first.stderr).toContain('"created":2');
+      for (const name of ["libzstd.dylib", "libzstd.1.dylib"]) {
+        expect(readFileSync(path.join(lib, name), "utf8")).toBe("the library");
+        // Relative, so a `.dev/` that moves with its project keeps working.
+        expect(path.isAbsolute(readlinkSync(path.join(lib, name)))).toBe(false);
+      }
+
+      // One lost, one still there: only the lost one is made again.
+      rmSync(path.join(lib, "libzstd.1.dylib"));
+      expect(run().stdout).toContain('"created":1');
+      expect(lstatSync(path.join(lib, "libzstd.1.dylib")).isSymbolicLink()).toBe(true);
+      expect(run().stdout).toContain('"created":0');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("a new local cluster is UTF8 on every system", () => {

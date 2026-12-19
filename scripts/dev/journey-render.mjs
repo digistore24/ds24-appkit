@@ -419,6 +419,9 @@ export function journeyJson(state, { appName = null } = {}) {
       recurring: row.recurring,
       module: row.module,
       state: row.state,
+      // `{ id, at, what }` when a command proved this row works, else null —
+      // an annotation, never a state (journey.mjs → testedOf).
+      tested: row.tested ?? null,
       evidence: row.evidence,
     };
 

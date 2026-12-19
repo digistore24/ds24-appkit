@@ -68,6 +68,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { readEnvValue } from "../lib/env-write.mjs";
+import { PROOFS, readProofs } from "./proofs.mjs";
 import { blankComments } from "../lib/source-text.mjs";
 import { installedModules } from "../modules/installed.mjs";
 
@@ -416,6 +417,8 @@ export const JOURNEY = [
       kind: "env",
       keys: ["DIGISTORE_API_KEY", "DIGISTORE_IPN_PASSPHRASE", "DIGISTORE_IPN_DOMAIN_ID"],
     },
+    // Set up is the trace; TESTED is this (scripts/dev/proofs.mjs).
+    proofs: ["purchase-local"],
     declined: null,
     alsoFrom: [],
     handsTo: "salespage",
@@ -905,6 +908,7 @@ export const JOURNEY = [
     // address it was given and the prod IPN connection it registered there.
     // `notValue` keeps a `localhost` APP_URL_PROD from counting.
     trace: { kind: "env", keys: ["APP_URL_PROD", "DIGISTORE_IPN_DOMAIN_ID_PROD"], notValue: "localhost" },
+    proofs: ["live-ipn-prod"],
     declined: null,
     alsoFrom: [],
     handsTo: "operate",
@@ -1048,9 +1052,10 @@ export const JOURNEY = [
  * @property {Record<string, string>} env per key: the value, `""` when unset
  * @property {string[]} reportNames the file NAMES in `docs/reports/` — never their content
  * @property {string[]|null} modules the installed module ids, `null` for "I could not look"
+ * @property {Record<string, {at: string}>} proofs per proof id: when a command last PROVED it (scripts/dev/proofs.mjs)
  */
 
-/** One row, the state it is in, and why. @typedef {(typeof JOURNEY)[number] & { state: string, evidence: string }} JourneyRow */
+/** One row, the state it is in, why — and whether it was tested. @typedef {(typeof JOURNEY)[number] & { state: string, evidence: string, tested: {id: string, at: string, what: string} | null }} JourneyRow */
 
 /**
  * Which phase a skill belongs to, or `null` for a name that is not a row.
@@ -1376,7 +1381,14 @@ export function journeyState(facts = {}) {
     // had to re-read them would be a second reader of the disk. So the pure half
     // answers `{ state, evidence }` and the human view, the `--json` shape and
     // the greeting all quote the same sentence.
-    return { ...row, state, evidence: evidenceOf(row, facts, state) };
+    const tested = testedOf(row, facts);
+    const evidence = evidenceOf(row, facts, state);
+    return {
+      ...row,
+      state,
+      tested,
+      evidence: tested ? `${evidence} · tested ${tested.at.slice(0, 10)}: ${tested.what}` : evidence,
+    };
   });
 
   // The one row a later step settles. After every state, before `currentPhase`.
@@ -1399,6 +1411,26 @@ export function journeyState(facts = {}) {
   const next = rows.find(outstanding) ?? null;
 
   return { rows, currentPhase, next };
+}
+
+/**
+ * The newest proof that this row was TESTED, or null — `{ id, at, what }`.
+ *
+ * 🚨 **A proof never changes a row's STATE.** "Set up" is the trace's question
+ * and "tested" is this one; a proof that could tick a row would let a test of
+ * yesterday's configuration stand in for today's. It is an annotation on the
+ * row — the evidence line and the `tested` field — and nothing reads it as
+ * `done`. Only ids the row names count, and only ones `proofs.mjs` knows.
+ */
+function testedOf(row, facts) {
+  let newest = null;
+  for (const id of row.proofs ?? []) {
+    const proof = facts.proofs?.[id];
+    const what = PROOFS[id];
+    if (!proof || !what) continue;
+    if (!newest || proof.at > newest.at) newest = { id, at: proof.at, what };
+  }
+  return newest;
 }
 
 /** One row's state, in the precedence `journeyState()` documents. */
@@ -1731,17 +1763,19 @@ const isSource = (path) => /\.(?:tsx?|mjs|js|jsx)$/.test(path);
  * What it reads is derived from `JOURNEY` itself rather than from a list kept
  * beside it: a row that names a new file gets that file read the day it lands.
  *
- * @param {string} [root] the app root — only tests and other roots pass one.
+ * @param {string} [root] the app root — tests, and the launch page (which runs
+ *   bundled, where this file's own location is inside `.next/`), pass one.
  * @param {{ now?: number }} [options]
+ * @returns {JourneyFacts}
  */
 export function journeyFacts(root = PROJECT_ROOT, { now = Date.now() } = {}) {
   const at = (path) => join(root, ...String(path).split("/"));
 
-  const exists = {};
-  const text = {};
-  const json = {};
-  const dirs = {};
-  const env = {};
+  /** @type {JourneyFacts["exists"]} */ const exists = {};
+  /** @type {JourneyFacts["text"]} */ const text = {};
+  /** @type {JourneyFacts["json"]} */ const json = {};
+  /** @type {JourneyFacts["dirs"]} */ const dirs = {};
+  /** @type {JourneyFacts["env"]} */ const env = {};
 
   const needText = (path) => {
     if (path in text) return;
@@ -1841,5 +1875,8 @@ export function journeyFacts(root = PROJECT_ROOT, { now = Date.now() } = {}) {
     /* a refused list is "I could not look", never "no modules" */
   }
 
-  return { now, exists, text, json, dirs, env, reportNames, modules };
+  // What was TESTED here, as opposed to set up — `{}` when nothing was.
+  const proofs = readProofs(root);
+
+  return { now, exists, text, json, dirs, env, reportNames, modules, proofs };
 }

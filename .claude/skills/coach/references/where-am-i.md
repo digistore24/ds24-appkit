@@ -23,6 +23,14 @@ and never hidden either: a refusal nobody can see is a refusal nobody can revoke
 Re-proposing the thing the vendor turned down in session one is how a coach
 becomes something people skip.
 
+**And "done" is not "tested".** A row is `done` when the files say it is set
+up; `tested` (with a date) says a command PROVED it works. Payment done but not
+tested is the state a beginner asks about in their own words — *"I created the
+products — does buying actually unlock anything?"* (field report 2026-11). The
+answer is one command, `node run.mjs ds24-ipn-simulate --product <key>`, offered
+before anything else is built on top; after go-live, `ds24-ipn-secrets --env
+prod --check` is the same question for the live app.
+
 ## A file that exists and is thin
 
 - **Is the brief THIN?** The `market-research` row reads `done` the moment

@@ -54,7 +54,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { LayoutDashboard, CircleUser, CreditCard, FileText, MessageCircle, ShieldCheck, Users, Receipt, Coins, LogIn, LogOut, Menu } from "lucide-react";
+import { LayoutDashboard, CircleUser, CreditCard, FileText, MessageCircle, ShieldCheck, Users, Receipt, Coins, LogIn, LogOut, Menu, Rocket } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { initialsFrom } from "@/lib/initials";
@@ -141,6 +141,13 @@ export const NAVIGATION: NavItem[] = [
     icon: ShieldCheck,
     ownerOnly: true,
     groupKey: "groupOperator",
+  },
+  // From prototype to sale: set up, tested, next step, and the app right now.
+  {
+    href: "/dashboard/admin/launch",
+    labelKey: "launch",
+    icon: Rocket,
+    ownerOnly: true,
   },
   {
     href: "/dashboard/admin/users",
