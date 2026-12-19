@@ -52,6 +52,7 @@
 // Plain Node, no dependency, ESM — Linux, macOS and Git Bash on Windows
 // (CLAUDE.md → Three systems).
 import { PHASES, performerOf } from "./journey.mjs";
+import { describeTypical } from "./journey-durations.mjs";
 
 /**
  * What `journeyState()` answered — the only input any of this takes.
@@ -390,6 +391,12 @@ export function describeJourney(state, { appName = null, forHuman = false } = {}
     lines.push("");
   }
 
+  // How long the next step usually takes — its own line, never inside `Next:`,
+  // whose two-sentence budget is the coach's rule, and ABOVE it, because the
+  // view ends on the offer. Measured steps only (journey-durations.mjs); an
+  // unmeasured one prints nothing, not a guess.
+  const typical = describeTypical(state?.next);
+  if (typical) lines.push(...wrap(`The next step — ${typical}`, 72));
   lines.push(...wrap(describeNext(state, { forHuman }), 72));
   return lines.join("\n");
 }
@@ -422,6 +429,8 @@ export function journeyJson(state, { appName = null } = {}) {
       // `{ id, at, what }` when a command proved this row works, else null —
       // an annotation, never a state (journey.mjs → testedOf).
       tested: row.tested ?? null,
+      // The measured duration as a sentence, or null where none was measured.
+      typical: describeTypical(row),
       evidence: row.evidence,
     };
 

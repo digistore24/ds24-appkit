@@ -20,6 +20,13 @@ the person who wonders for thirty minutes whether anything is going right.
 
 Adjust the numbers to the truth, never downward for comfort.
 
+**To somebody who writes German, the announcement ends with one sentence
+more** — launch feedback 2026-12 asked for it, and it is the first moment the
+words start coming:
+
+> *„Wenn dir unterwegs ein Fachwort unklar ist: In `docs/glossary.de.md` steht
+> jedes auf Deutsch erklärt — zum Nachschlagen, nicht zum Vorab-Lesen.“*
+
 **Why all five at once, and announced.** The people who open this template are
 often not developers, and a short concrete idea — *"an app for nutrition
 coaches"* — leaves more open than it settles: who pays, what the buyer walks

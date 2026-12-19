@@ -68,7 +68,7 @@ second skill — you ask exactly one question first:
 
 - **Idea is there** (the user can say in 1–2 sentences what the app does and for
   whom) → **do not build from those two sentences.** Run the short intake first
-  — announced, five questions, one bundle:
+  — announced (in German with the glossary sentence), five questions, one bundle:
   [`references/intake.md`](references/intake.md) — then write the answers as a
   **minimal product brief** in `docs/product-brief.md`: half a page, no research,
   no sources, and **none of the labels** `market-research` writes (their absence

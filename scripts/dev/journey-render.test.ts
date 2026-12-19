@@ -435,3 +435,43 @@ describe("the greeting's [Journey: …] line", () => {
     expect(describeJourneyLine(FRESH)).toContain("next: 1.4 the plan");
   });
 });
+
+describe("how long the next step takes", () => {
+  // Launch feedback 2026-12: nobody knew whether the next step was ten minutes
+  // or an afternoon. The answer is a MEASUREMENT or nothing — a guess printed in
+  // the voice of a fact is worse than silence.
+  it("names only steps the journey has, so a renumbered step cannot keep a stale figure", async () => {
+    const { JOURNEY } = await import("./journey.mjs");
+    const { TYPICAL } = await import("./journey-durations.mjs");
+    const keys = new Set(
+      JOURNEY.map((row: { step: string | null; skill: string | null }) => row.step ?? row.skill),
+    );
+    for (const key of Object.keys(TYPICAL)) expect(keys, key).toContain(key);
+    expect(Object.keys(TYPICAL).length).toBeGreaterThanOrEqual(12);
+  });
+
+  it("prints the measured line under Next:, and says what is not in it", async () => {
+    const { describeTypical } = await import("./journey-durations.mjs");
+    const view = describeJourney(MID);
+    const line = describeTypical(MID.next);
+    expect(line, `MID's next step (${MID.next?.step}) has a measurement`).not.toBeNull();
+    expect(view.replace(/\s+/g, " ")).toContain(line);
+    expect(line).toContain("plus your own time");
+    // The Next: line keeps its two sentences — the duration is a line of its own.
+    expect(describeNext(MID)).not.toContain("minutes");
+    expect(journeyJson(MID).next?.typical).toBe(line);
+  });
+
+  it("prints nothing for a step nobody measured, and says 'once' for one sample", async () => {
+    const { describeTypical } = await import("./journey-durations.mjs");
+    expect(describeTypical({ step: "3.2", skill: "go-live" })).toBeNull();
+    expect(describeTypical(null)).toBeNull();
+    expect(describeTypical({ step: "2.5", skill: "ux-gateway" })).toMatch(/^measured once:/);
+    expect(describeTypical({ step: "1.2", skill: "design" })).toMatch(/^typically:/);
+    // 1.4 and 2.1 share a performer and not a figure.
+    expect(describeTypical({ step: "1.4", skill: null })).not.toBe(
+      describeTypical({ step: "2.1", skill: "build-app" }),
+    );
+    expect(describeTypical({ step: null, skill: "setup-machine" })).toMatch(/^typically:/);
+  });
+});

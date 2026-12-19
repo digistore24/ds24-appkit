@@ -191,6 +191,10 @@ language:
 - **Then the build, in stages** — each one something they can open before the
   next begins.
 
+**For someone who writes German, one line more**: every technical word they
+will meet is explained in German in `docs/glossary.de.md` — to look up when a
+word is unclear, not to read in advance.
+
 Adjust the minutes to the machine, never downward for comfort. If they have
 already told you their idea, say that it goes into the questions, not straight
 into a build.

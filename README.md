@@ -113,6 +113,29 @@ That is the only door. Claude then asks you whether you already have an idea —
 and if not, the two of you find one together (step 1.1). Everything else follows
 step by step.
 
+## How long it takes
+
+Measured in test sessions of this template, from the first sentence to a
+checkout that opens: about **45 minutes of the agent's work and some 15
+answers from you**; a complete product with content, salespage and legal
+pages took about **2½ hours and 30 answers**. Your own reading, deciding and
+trying out comes on top — reckon with at least twice that. Plan these
+sittings:
+
+| Sitting | What happens | Plan for |
+|---|---|---|
+| 1 | Machine ready, the questions, the agreed plan, the first build stage | 1–1½ hours |
+| 2 | The remaining build stages, your corrections, the content | 2–3 hours |
+| 3 | Digistore24 connected, a test purchase, the salespage | 1–1½ hours |
+| 4 | The four checks: experience, security, speed, legal pages | 1–2 hours |
+| 5 | Going live: server, domain, mail, the live products | half a day — plus waiting time that is not yours: the domain's DNS, the mail service's sender check, Digistore24's approval |
+
+Sittings 1–4 rest on measurements; sitting 5 has none yet, so its figure is
+an estimate. `node run.mjs journey` names the next step and, where it was
+measured, how long it usually takes.
+
+**Auf Deutsch:** what a technical word means — [`docs/glossary.de.md`](docs/glossary.de.md).
+
 ## What you need installed
 
 The template runs on **Linux, macOS and Windows** — all four programs do, so this
