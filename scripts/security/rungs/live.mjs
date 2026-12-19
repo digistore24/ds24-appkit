@@ -236,15 +236,11 @@ export function headerEvidence(headers) {
  * The places a Content-Security-Policy is WEAKER than having none at all.
  *
  * 🚨 **A missing CSP is not one of them, and this is the comment that stops the
- * next reader "fixing" the missing finding back in.** This template ships no
- * Content-Security-Policy for its own pages, deliberately, and `next.config.ts`
- * argues it out where the decision lives: Next.js emits inline scripts and
- * styles, so a useful policy needs per-request nonces threaded through the app,
- * and *"a `unsafe-inline` policy pasted in to make it 'green' would only look
- * like protection"*. Rating that absence as a defect would do two things, both
- * bad: it would turn every app's first live check red for ever, and the fix its
- * reader would reach for is the exact pasted policy the template refuses. So the
- * absence is REPORTED, in the evidence line, and raises no finding.
+ * next reader "fixing" the missing finding back in.** The app sends one on every
+ * page (`lib/embeds/policy.mjs`), but an app from before that has none, and the
+ * quickest way to silence a finding about it is a pasted `unsafe-inline` policy,
+ * which only looks like protection. So the absence is REPORTED, in the evidence
+ * line, and raises no finding.
  *
  * A policy that IS present is a different question and gets asked: one that
  * allows `unsafe-inline` or `unsafe-eval` for scripts, or that opens
@@ -386,6 +382,25 @@ export function headerFindings(headers, url) {
     });
   }
 
+  // The shipped state of a fresh deploy, and one command from being finished. Low:
+  // nothing is open because of it, a second line of defence is not up yet.
+  if (get("Content-Security-Policy-Report-Only") && !/(^|;)\s*script-src\b/i.test(csp)) {
+    findings.push({
+      severity: "low",
+      title: "The page policy of this app only reports and does not block yet",
+      where: url,
+      why:
+        "If a foreign script ever got into one of your pages, the browser would write a " +
+        "report about it and run it anyway.",
+      fix:
+        "Look at what it has reported (node run.mjs errors --url <address>): allow what " +
+        "belongs to the app with node run.mjs embed allow, then node run.mjs embed enforce " +
+        "and deploy. docs/embeds.md → From reporting to blocking.",
+      evidence: "Content-Security-Policy-Report-Only is sent, with no enforced script-src beside it.",
+      source: SOURCE,
+    });
+  }
+
   for (const weakness of cspWeaknesses(csp)) {
     findings.push({
       severity: "low",
@@ -397,8 +412,9 @@ export function headerFindings(headers, url) {
         "is not.",
       fix:
         "Thread per-request nonces through the app and name them in the policy. 🚨 Never " +
-        "paste a wider policy in to make this line go away: this template ships NO CSP " +
-        "for its own pages precisely so that nobody is tempted to (next.config.ts).",
+        "paste a wider policy in to make this line go away: the app's own policy comes " +
+        "from lib/embeds/policy.mjs, which never contains this, so something in front of " +
+        "the app or a change to that file put it there (docs/embeds.md).",
       evidence: `Content-Security-Policy: ${csp}`,
       source: SOURCE,
     });

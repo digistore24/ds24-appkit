@@ -737,6 +737,23 @@ export const JOURNEY = [
     alsoFrom: [],
     handsTo: null,
   },
+  {
+    skill: "embeds",
+    phase: "bauen",
+    step: "2.3l",
+    title: { de: "Einbetten", en: "Embeds" },
+    what: "Puts a video, a calendar or a form from another website into the app, or a page of the app onto another website.",
+    optional: true,
+    recurring: false,
+    module: null,
+    // Not read out of config/embeds.json: an empty list there is an app that
+    // needed no embed as much as one where nobody asked. The skill's last step
+    // writes the line.
+    trace: { kind: "note", path: "docs/app.md", label: "Embeds:" },
+    declined: null,
+    alsoFrom: [],
+    handsTo: null,
+  },
 
   // ── 2.4 onwards — the gates, in the order their findings allow ─────────────
   {

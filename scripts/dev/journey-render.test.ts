@@ -241,12 +241,12 @@ describe("exactly one Next: line", () => {
 describe("the 2.3 shelf", () => {
   const out = describeJourney(MID);
 
-  it("prints a count and a question, never its eleven rows", () => {
+  it("prints a count and a question, never its twelve rows", () => {
     // 🚨 Eleven optional things most apps do not want, listed in order, is a
     // checklist — and a checklist is what makes somebody build a mobile app for a
     // product nobody has bought yet.
     expect(out).toContain("2.3  what else it can do");
-    expect(out).toMatch(/0 of 11 taken/);
+    expect(out).toMatch(/0 of 12 taken/);
     expect(out).toContain('Ask "what else can it do?"');
     for (const letter of "abcdefghijk") {
       expect(out, `2.3${letter} must not appear as a row`).not.toContain(`2.3${letter}`);
@@ -272,7 +272,7 @@ describe("the 2.3 shelf", () => {
       dirs: { "app/dashboard": { entries: ["coaching"], moduleOwned: [] } },
       modules: ["community", "courses"],
     });
-    expect(describeJourney(withModules)).toMatch(/2 of 11 taken/);
+    expect(describeJourney(withModules)).toMatch(/2 of 12 taken/);
   });
 
   it("leaves a lettered step with no siblings as a step of its own", () => {

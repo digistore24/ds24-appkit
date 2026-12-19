@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import localFont from "next/font/local";
 import { GeistMono } from "geist/font/mono";
 import { NextIntlClientProvider } from "next-intl";
@@ -10,6 +11,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { BlockedNotice } from "@/components/blocked-notice";
 import { ImpersonationBanner } from "@/components/impersonation-banner";
 import { APP_NAME } from "@/lib/app";
 import { PWA_THEME_COLOR, PWA_THEME_COLOR_DARK } from "@/lib/pwa/manifest";
@@ -195,6 +197,9 @@ export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const locale = await getLocale();
+  // Set per request by proxy.ts. The theme script is inline, and an inline script
+  // without this value is one the browser refuses.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
     // suppressHydrationWarning: next-themes sets the theme class on <html>
@@ -226,7 +231,7 @@ export default async function RootLayout({
         {/* Passes locale and texts down to all client components —
             `useTranslations()` only works inside this provider. */}
         <NextIntlClientProvider>
-          <ThemeProvider>
+          <ThemeProvider nonce={nonce}>
             <TooltipProvider delayDuration={300}>
               {/* "You are signed in as somebody else." Renders nothing at all
                   unless an Operator is inside a customer's account — but it is
@@ -235,6 +240,8 @@ export default async function RootLayout({
                   It reads the session token only; no query. See the component. */}
               <ImpersonationBanner />
               {children}
+              {/* DEV only: names what the browser refused to load, on the page. */}
+              {process.env.NODE_ENV === "development" && <BlockedNotice />}
               {/* Short messages after an action ("saved", "deleted"). Sits
                   here once for the whole app — in pages just call
                   `toast.success(...)` from `sonner`, or use the

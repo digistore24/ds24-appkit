@@ -35,11 +35,10 @@ async function blanket(): Promise<Map<string, string>> {
 }
 
 describe("the headers on every response", () => {
-  it("sends the four that were already measured as arriving", async () => {
+  it("sends the three that were already measured as arriving", async () => {
     const headers = await blanket();
     expect(headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
     expect(headers.get("x-content-type-options")).toBe("nosniff");
-    expect(headers.get("x-frame-options")).toBe("DENY");
     // Presence is not effect: `max-age=0` is a header that is there and that
     // switches HSTS off, which is the shape `scripts/security/rungs/live.mjs`
     // learned to rate rather than count.
@@ -62,27 +61,31 @@ describe("the headers on every response", () => {
     expect((await blanket()).get("cross-origin-opener-policy")).toBe("same-origin");
   });
 
-  it("🚨 refuses to be framed by the CSP directive too, not only X-Frame-Options (M-8)", async () => {
-    const csp = (await blanket()).get("content-security-policy") ?? "";
-    expect(csp).toContain("frame-ancestors 'none'");
-    // `frame-ancestors *` is a header that is present and protects nothing —
-    // live.mjs rates it as no protection, and so does this.
-    expect(csp).not.toMatch(/frame-ancestors[^;]*\*/);
+  it("🚨 refuses to be framed, everywhere but under /embed (M-8)", async () => {
+    const framing = (await headerRules()).filter((r) => r.headers.some((h) => h.key === "X-Frame-Options"));
+    for (const { headers } of framing) {
+      const values = new Map(headers.map((h) => [h.key.toLowerCase(), h.value]));
+      expect(values.get("x-frame-options")).toBe("DENY");
+      expect(values.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    }
+    // Read the way Next reads a source: anchored, against the path with its slash.
+    const covered = (path: string) =>
+      framing.some((r) => r.source === path || (r.source !== "/" && new RegExp(`^${r.source}$`).test(path)));
+    for (const path of ["/", "/dashboard", "/plans", "/api/chat", "/embedded", "/dashboard/embed/x", "/brand/logo.svg"]) {
+      expect(covered(path), `${path} could be framed`).toBe(true);
+    }
+    for (const path of ["/embed", "/embed/calculator"]) expect(covered(path)).toBe(false);
+    // And those still say who may: never silence, which would mean everybody.
+    const embed = (await headerRules()).find((r) => r.source === "/embed/:path*");
+    expect(embed?.headers[0].value).toContain("frame-ancestors 'self'");
   });
 
-  it("🚨 ships NO script or style policy in that CSP, deliberately", async () => {
-    // The paragraph above `securityHeaders` in next.config.ts declines a real
-    // page CSP because Next.js emits inline scripts and a nonce-less policy
-    // would be a facade. This test is the guard on that decision: the day
-    // somebody "completes" the header with `script-src 'unsafe-inline'` they
-    // have built exactly that facade, and `cspWeaknesses()` in
-    // scripts/security/rungs/live.mjs would then rate the app's own header as
-    // weaker than none.
-    const csp = (await blanket()).get("content-security-policy") ?? "";
-    expect(csp).not.toContain("script-src");
-    expect(csp).not.toContain("default-src");
-    expect(csp).not.toContain("unsafe-inline");
-    expect(csp).not.toContain("unsafe-eval");
+  it("🚨 holds no script or style rule: without a nonce it could only be a facade", async () => {
+    // The page policy is `lib/embeds/policy.mjs`, sent by proxy.ts with a nonce.
+    const rules = (await headerRules()).filter((r) => r.source !== "/brand/:path*");
+    const csp = rules.flatMap((r) => r.headers).filter((h) => h.key === "Content-Security-Policy");
+    expect(csp.length).toBeGreaterThan(0);
+    for (const { value } of csp) expect(value).not.toMatch(/script-src|default-src|unsafe-/);
   });
 
   it("🚨 leaves the /brand/* policy standing AFTER the blanket one (M-8)", async () => {
@@ -91,7 +94,7 @@ describe("the headers on every response", () => {
     // tightened by `frame-ancestors 'none'`, never replaced by it. What would
     // break that is ORDER or ABSENCE, so both are pinned here.
     const rules = await headerRules();
-    const blanketAt = rules.findIndex((r) => r.source === "/:path*");
+    const blanketAt = rules.findLastIndex((r) => r.headers.some((h) => h.key === "X-Frame-Options"));
     const brandAt = rules.findIndex((r) => r.source === "/brand/:path*");
     expect(brandAt).toBeGreaterThan(blanketAt);
 

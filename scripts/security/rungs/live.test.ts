@@ -243,6 +243,26 @@ describe("headerFindings", () => {
     expect(headerEvidence(headers(FULL))).toContain("Content-Security-Policy: (absent)");
   });
 
+  it("says so when the page policy only reports, and stops once it blocks", () => {
+    const strict = "default-src 'self'; script-src 'self' 'nonce-x'; report-uri /api/csp-report";
+    const reporting = headerFindings(
+      headers({
+        ...FULL,
+        "content-security-policy": "object-src 'none'; frame-ancestors 'none'",
+        "content-security-policy-report-only": strict,
+      }),
+      "https://app.example.com",
+    );
+    expect(severities(reporting)).toEqual(["low"]);
+    expect(reporting[0].fix).toContain("embed enforce");
+
+    const blocking = headerFindings(
+      headers({ ...FULL, "content-security-policy": `${strict}; frame-ancestors 'none'` }),
+      "https://app.example.com",
+    );
+    expect(blocking).toEqual([]);
+  });
+
   it("reports what IS set, whether or not it is a finding", () => {
     const evidence = headerEvidence(headers(FULL));
     expect(evidence).toContain("Strict-Transport-Security: max-age=31536000");

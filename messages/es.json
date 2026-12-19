@@ -907,5 +907,12 @@
       "low": "bajo"
     },
     "cta": "Abrir la administración"
+  },
+  "embeds": {
+    "blockedTitle": "Bloqueado: {name}",
+    "blockedBody": "Esta app solo carga contenido de sitios web que has permitido. Dile a tu IA: «Permite {name} en esta app». Este aviso solo lo ves tú mientras desarrollas.",
+    "blockedClose": "Ocultar",
+    "consentBody": "Este contenido viene de {name}. Si lo cargas, {name} conocerá tu dirección IP y podrá guardar datos en tu dispositivo.",
+    "consentAction": "Cargar contenido de {name}"
   }
 }

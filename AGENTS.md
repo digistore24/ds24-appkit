@@ -117,7 +117,7 @@ started it — see *Rules*.
 
 **1 Plan** — *(optional)* 1.1 `market-research`, 1.2 `design`, 1.3 `knowledge-intake` → 1.4 `build-app`
 
-**2 Build** — 2.1 `build-app` → 2.2 `setup-digistore` → *(optional)* 2.2b `billing-modes`, 2.3a `visuals`, 2.3b `content-production`, 2.3c `courses`, 2.3d `learning-activities`, 2.3e `community`, 2.3f `ai-companion`, 2.3g `mobile-companion`, 2.3h `ai-providers`, 2.3i `ai-chat-knowledge`, 2.3j `user-onboarding`, 2.3k `metrics` → 2.4 `salespage` → 2.5 `ux-gateway` → 2.6 `security-gateway` → 2.7 `performance-gateway` → 2.8 `compliance-check`
+**2 Build** — 2.1 `build-app` → 2.2 `setup-digistore` → *(optional)* 2.2b `billing-modes`, 2.3a `visuals`, 2.3b `content-production`, 2.3c `courses`, 2.3d `learning-activities`, 2.3e `community`, 2.3f `ai-companion`, 2.3g `mobile-companion`, 2.3h `ai-providers`, 2.3i `ai-chat-knowledge`, 2.3j `user-onboarding`, 2.3k `metrics`, 2.3l `embeds` → 2.4 `salespage` → 2.5 `ux-gateway` → 2.6 `security-gateway` → 2.7 `performance-gateway` → 2.8 `compliance-check`
 
 **3 Go live** — 3.1 `setup-hosting` → 3.2 `go-live` → *(optional)* 3.3 `setup-environments`, 3.4 `setup-monitoring`
 
@@ -215,6 +215,8 @@ class, no fourth feedback mechanism.
 instead of what, the mark and the five app icons, the dials in full and what is
 deliberately NOT configurable: **[`docs/design-system.md`](docs/design-system.md)**. What the app owes the
 person in front of it is [`docs/ux.md`](docs/ux.md), audited by `ux-gateway`.
+
+**Content from another website is refused by the browser until `config/embeds.json` allows it, and the space stays empty**: `node run.mjs embed allow <name or https://…>`, then `<Embed>`, never an `<iframe>`. 🚨 Never widen that policy by hand; and only pages under `/embed/` can be shown on another website — [`docs/embeds.md`](docs/embeds.md).
 
 ## Languages
 

@@ -907,5 +907,12 @@
       "low": "low"
     },
     "cta": "Open the admin area"
+  },
+  "embeds": {
+    "blockedTitle": "Blocked: {name}",
+    "blockedBody": "This app only loads content from websites you have allowed. Tell your AI: “Allow {name} in this app.” Only you see this note, while building.",
+    "blockedClose": "Hide",
+    "consentBody": "This content comes from {name}. If you load it, {name} learns your IP address and can store data on your device.",
+    "consentAction": "Load content from {name}"
   }
 }

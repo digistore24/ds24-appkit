@@ -45,6 +45,8 @@ import {
   partitionAcceptedControls,
 } from "./rules.mjs";
 import { needleProbe, say, scanTree } from "./tailwind-raw-text.mjs";
+import { embedConfigFrom } from "../../lib/embeds/policy.mjs";
+import { blockedEmbeds } from "../embeds/scan.mjs";
 import { blankComments } from "../lib/source-text.mjs";
 import { installedModules } from "../modules/installed.mjs";
 import { modulePageExtensions } from "../modules/page-extensions.mjs";
@@ -307,6 +309,8 @@ function checkSources() {
   const noAlt = [];
   const bypasses = [];
   const noStep = [];
+  const blocked = [];
+  const embeds = embedConfigFrom(JSON.parse(readFileSync(join(ROOT, "config", "embeds.json"), "utf8")));
 
   const files = sourceFiles();
   for (const file of files) {
@@ -316,6 +320,9 @@ function checkSources() {
     for (const hit of findUnnamedIconButtons(source)) unnamed.push({ file, ...hit });
     for (const hit of findImagesWithoutAlt(source)) noAlt.push({ file, ...hit });
     for (const hit of findNumberInputsWithoutStep(source)) noStep.push({ file, ...hit });
+    for (const hit of blockedEmbeds(source, embeds)) {
+      blocked.push({ file, line: hit.line, found: `${hit.origin} (${hit.use})` });
+    }
     // Each hit names the dial it bypasses — the finding is not "you wrote a
     // class", it is "you turned nothing".
     for (const hit of findDialBypasses(source)) {
@@ -356,7 +363,14 @@ function checkSources() {
       raw.filter((h) => h.kind === "hard"),
       "Raw elements the kit already covers",
       "components/ui/ has these, with focus rings, dark mode and consistent " +
-        "spacing. Use <Button>, <Input>, <Select>, <Textarea>, <Table>.",
+        "spacing. Use <Button>, <Input>, <Select>, <Textarea>, <Table>, and " +
+        "<Embed> for an iframe: it asks the visitor before anything is contacted.",
+    ),
+    report(
+      blocked,
+      "Embeds the browser will refuse",
+      "The space stays empty until the address is allowed for this app: " +
+        "node run.mjs embed allow <name or address>. docs/embeds.md",
     ),
     report(
       noAlt,

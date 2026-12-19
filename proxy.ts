@@ -30,6 +30,10 @@ import {
 } from "next/server";
 import authConfig from "@/auth.config";
 import { staleAuthCookieNames } from "@/lib/auth/cookie-names";
+import { embedConfig } from "@/lib/embeds/config";
+import { policyHeaders } from "@/lib/embeds/policy.mjs";
+import { appEnv } from "@/lib/env-guard";
+import { mediaOrigins } from "@/lib/media/origins.mjs";
 import { MODULE_GATES } from "@/lib/modules/gate-registry";
 
 // Deliberately in two steps: Next.js reads this export statically, and a
@@ -115,15 +119,58 @@ async function protect(request: NextRequest, event: NextFetchEvent): Promise<Res
   return answer;
 }
 
+/**
+ * The third job: the Content-Security-Policy, with a fresh nonce per request.
+ *
+ * What it allows is `config/embeds.json`; what it says is `lib/embeds/policy.mjs`.
+ * The nonce travels two ways. Next reads it out of the policy on the REQUEST and
+ * puts it on its own scripts; `app/layout.tsx` reads `x-nonce` for the theme
+ * script. Both are set here, so a value a visitor sent is always overwritten.
+ */
+function pagePolicy(request: NextRequest): { forward: Headers; answer: Record<string, string> } {
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const answer = policyHeaders({
+    config: embedConfig(),
+    nonce,
+    pathname: request.nextUrl.pathname,
+    devEnvironment: appEnv(process.env.APP_ENV) === "development",
+    devServer: process.env.NODE_ENV === "development",
+    media: mediaOrigins(process.env),
+  });
+  const forward = new Headers(request.headers);
+  for (const name of ["Content-Security-Policy", "Content-Security-Policy-Report-Only"]) {
+    if (answer[name]) forward.set(name, answer[name]);
+    else forward.delete(name);
+  }
+  forward.set("x-nonce", nonce);
+  return { forward, answer };
+}
+
+/**
+ * Auth.js answers "carry on" with a response of its own, which forwards the
+ * request as it arrived. Rebuilt here so the nonce reaches the page, with every
+ * header Auth.js set still on it (the re-issued session cookie above all).
+ */
+function carryOn(answer: Response, forward: Headers): Response {
+  if (answer.headers.get("x-middleware-next") !== "1") return answer;
+  const rebuilt = NextResponse.next({ request: { headers: forward } });
+  for (const [name, value] of answer.headers) {
+    if (name !== "set-cookie" && !name.startsWith("x-middleware-")) rebuilt.headers.set(name, value);
+  }
+  for (const cookie of answer.headers.getSetCookie()) rebuilt.headers.append("set-cookie", cookie);
+  return rebuilt;
+}
+
 export default async function proxy(request: NextRequest, event: NextFetchEvent) {
+  const { forward, answer } = pagePolicy(request);
   // The session machinery runs ONLY where something is protected. The other
   // matched paths are public: for them the answer is always "carry on", and
   // asking Auth.js first would re-issue session cookies on every hit (see the
   // warning at the top of the file).
   const { pathname } = request.nextUrl;
   let response = pathname.startsWith("/dashboard")
-    ? await protect(request, event)
-    : NextResponse.next();
+    ? carryOn(await protect(request, event), forward)
+    : NextResponse.next({ request: { headers: forward } });
 
   // A module's off-state, enforced where the DOCUMENT is still whole.
   //
@@ -183,7 +230,7 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
   const answerAsNeverBuilt = (id: string): NextResponse => {
     const url = request.nextUrl.clone();
     url.pathname = `/dashboard/__${id}-is-not-built__`;
-    const rewritten = NextResponse.rewrite(url);
+    const rewritten = NextResponse.rewrite(url, { request: { headers: forward } });
     // The rewrite replaces the auth response, but its Set-Cookie is not ours
     // to drop: Auth.js re-issues the session cookie on each /dashboard read
     // (see the header), so a 404 WITHOUT that header would differ from the
@@ -223,11 +270,15 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
     }
   }
 
-  return pruneStaleCookies(request, response);
+  // A redirect built by `Response.redirect()` has immutable headers, so the
+  // policy goes onto a copy, as in `pruneStaleCookies()`.
+  const out = new NextResponse(response.body, response);
+  for (const [name, value] of Object.entries(answer)) out.headers.set(name, value);
+  return pruneStaleCookies(request, out);
 }
 
 export const config = {
-  // Two different reasons to be in this list, and they must not be confused —
+  // Three different reasons to be in this list, and they must not be confused —
   // see the warning at the top of the file.
   //
   //   /dashboard/:path*   is PROTECTED — protect() above + authorized()
@@ -235,9 +286,14 @@ export const config = {
   //   /optin/:path*       person actually lands on, including the Digistore24
   //                       thank-you redirect into /optin/…. All stay public.
   //
-  // Everything NOT matched here is public AND unswept. A new protected area
+  //   the last entry      is every other PAGE, for the Content-Security-Policy:
+  //                       without it a page arrives with no nonce and no policy.
+  //                       Not the API, not Next's own files, nothing with a dot
+  //                       in its name (icons, /brand/*, the manifest).
+  //
+  // Being matched protects nothing. A new protected area
   // needs three things: the path here, the prefix decision in proxy(), and
   // authorized() in auth.config.ts.
   // Staying public by design: auth routes, /account/confirm-email, IPN webhook.
-  matcher: ["/dashboard/:path*", "/login", "/", "/plans", "/optin/:path*"],
+  matcher: ["/dashboard/:path*", "/login", "/", "/plans", "/optin/:path*", "/((?!api/|_next/|.*\\..*).*)"],
 };

@@ -907,5 +907,12 @@
       "low": "niedrig"
     },
     "cta": "Adminbereich öffnen"
+  },
+  "embeds": {
+    "blockedTitle": "Blockiert: {name}",
+    "blockedBody": "Diese App lädt nur Inhalte von Websites, die du erlaubt hast. Sag deiner KI: „Erlaube {name} in dieser App.“ Diesen Hinweis siehst nur du beim Entwickeln.",
+    "blockedClose": "Ausblenden",
+    "consentBody": "Dieser Inhalt kommt von {name}. Wenn du ihn lädst, erfährt {name} deine IP-Adresse und kann Daten auf deinem Gerät speichern.",
+    "consentAction": "Inhalt von {name} laden"
   }
 }

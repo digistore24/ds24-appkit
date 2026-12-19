@@ -187,6 +187,13 @@ const TASKS = {
     // may go live. The one check that wants a database says so and skips.
     run: (args) => script("scripts/legal/check.mjs", args),
   },
+  embed: {
+    group: "Tests & quality",
+    help: "Which websites this app may embed and who may embed it (allow youtube, allow https://…, allow-site https://…, remove, enforce)",
+    // No `needs`: it reads and writes one JSON file. An embed that stays empty is
+    // noticed while building, before there is a database to speak of.
+    run: (args) => script("scripts/embeds/cli.mjs", args),
+  },
   "ux-check": {
     group: "Tests & quality",
     help: "The interface, measured — contrast in both modes, the design system, names, menus",

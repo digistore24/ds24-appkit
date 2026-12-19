@@ -121,6 +121,9 @@ export async function assert({ baseUrl, cookie, isLocal }) {
     const normalize = (body) =>
       body
         .replaceAll(neverSlug, "community")
+        // The page policy's nonce is new on every request (proxy.ts), so it
+        // differs between two fetches of one address and tells nobody anything.
+        .replace(/ nonce="[^"]*"/g, "")
         .replace(/<script(?:\s[^>]*)?>[\s\S]*?<\/script>/g, "<script/>");
     community.body = normalize(community.body);
     baseline.body = normalize(baseline.body);

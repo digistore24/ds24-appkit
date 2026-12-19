@@ -65,6 +65,8 @@ const PUBLIC: Record<string, string> = {
   // ── Handlers outside app/api/v1 ──────────────────────────────────────────
   "/api/auth/[...nextauth]": "Auth.js itself — the sign-in machinery",
   "/api/ipn": "SHA512 signature over the payload, checked first and at the edge; fails closed without a passphrase",
+  "/api/csp-report":
+    "takes a browser's report about a blocked embed, from visitors without an account; writes at most one sanitised log line under an app-wide hourly cap, stores nothing and always answers the same empty 204",
   "/api/cron": "Bearer CRON_SECRET, constant-time compare; refuses to run at all when the secret is unset",
   "/api/diagnostics/errors":
     "Bearer DIAGNOSTICS_SECRET, constant-time compare; 404 with an empty body when the secret is unset, absent or wrong — indistinguishable from a route that was never built",

@@ -293,7 +293,7 @@ Before the first deploy most of this is not yet answerable — say so and move o
 rather than inventing findings.
 
 The checklist is in **`references/checks-api-host-verdicts.md`** — security
-headers (and why there is deliberately no CSP), HTTPS, secrets in the host's
+headers and the page policy (`docs/embeds.md`), HTTPS, secrets in the host's
 secret store, `APP_ENV`, the database, the cron secret and backups.
 
 **The countable half of it is one command:
@@ -308,9 +308,10 @@ cookie, no bearer token, no `DIAGNOSTICS_SECRET`.
 
 Three things to read correctly rather than argue with:
 
-- **A missing CSP is reported in its evidence line and is NOT a finding.** That
-  is the documented decision above, not an oversight in the rung — do not "fix"
-  it into a finding, and do not write it up as one.
+- **"The page policy only reports and does not block yet" is the state of a fresh
+  deploy**, and LOW. The way out is `docs/embeds.md` → *From reporting to blocking*,
+  never a policy written by hand. A missing CSP stands in the evidence line and is
+  no finding.
 - **"the home page set no cookies, so no cookie flag was inspected" is not a
   pass.** It is the rung saying nobody looked, and it is the normal answer for a
   signed-out home page. Repeat the sentence; never turn it into a tick.

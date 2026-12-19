@@ -17,7 +17,7 @@
 // project is under way. That happened once already, with app/dashboard/chat.
 import { describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 import { blankComments } from "./lib/source-text.mjs";
@@ -127,8 +127,12 @@ describe("the greeting after a compaction", () => {
     expect(customerLanguage(null)).toBeNull();
     expect(afterCompactText({ language: "German" })).toContain("Here that language is German");
     expect(afterCompactText()).not.toContain("Here that language is");
-    // The template ships no docs/app.md, so the real hook run above says nothing about it.
-    expect(run.stdout).not.toContain("Here that language is");
+    // The real hook run above reads THIS app's docs/app.md: none in a fresh app,
+    // a filled-in one as soon as somebody has built here. Both have to be green.
+    const notebook = path.join(ROOT, "docs", "app.md");
+    const language = existsSync(notebook) ? customerLanguage(readFileSync(notebook, "utf8")) : null;
+    if (language) expect(run.stdout).toContain(`Here that language is ${language}`);
+    else expect(run.stdout).not.toContain("Here that language is");
   });
 
   it("🚨 restates nothing that is not still written where it says it is", async () => {

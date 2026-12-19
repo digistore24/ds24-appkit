@@ -121,13 +121,13 @@ const daysAgo = (days: number) => new Date(NOW - days * 24 * 60 * 60 * 1000).toI
 // ── The list is readable at all ─────────────────────────────────────────────
 
 describe("the journey is readable at all", () => {
-  it("has thirty-two rows in six phases", () => {
+  it("has thirty-three rows in six phases", () => {
     // Non-vacuity. Everything below filters `rows`, and a filter over an empty
     // list satisfies almost any assertion anybody writes about it.
     //
-    // Thirty-one skills plus ONE row that names no skill — phase 1's own deliverable,
+    // Thirty-two skills plus ONE row that names no skill — phase 1's own deliverable,
     // `docs/plan.md`, written by `build-app` step 1f or `market-research` phase 5.
-    expect(JOURNEY.length).toBe(32);
+    expect(JOURNEY.length).toBe(33);
     expect(PHASES.map((phase) => phase.id)).toEqual([
       "voraussetzung",
       "planen",
@@ -1208,7 +1208,7 @@ describe("a decision recorded in prose is read as the answer it is", () => {
     // a secret. The `env` rows print keys and never values for that reason; this kind
     // cannot be given the chance.
     const notes = JOURNEY.filter((row) => row.trace?.kind === "note");
-    expect(notes.map((row) => row.skill)).toEqual(["visuals"]);
+    expect(notes.map((row) => row.skill)).toEqual(["visuals", "embeds"]);
     for (const row of notes) {
       expect(row.trace.path, row.skill!).toMatch(/^docs\/[a-z-]+\.md$/);
       expect(row.trace.label, row.skill!).toMatch(/:$/);

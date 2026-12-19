@@ -37,6 +37,7 @@ below.
 | "My customers just get a list", "it does not do anything for them", "could it help my users while they work", "it only saves what they type" | **`ai-companion`** — the catalogue is `docs/ai-in-product.md`, and `node run.mjs ai-check` says whether this app can call a model at all |
 | "Where do I put the PDF my buyers get?" | **`visuals`** (check `sell`) — a file with `visibility: "entitled"` and a Product Key; `hasPlan()` does the rest |
 | "The page is unreadable in dark mode", a colour that vanishes, text nobody can make out | `node run.mjs ux-check` measures every token pair in both modes — then **`ux-gateway`** (check `kit`) |
+| "The video / the calendar stays empty", "refused to connect", "my app should run on my WordPress page" | **`embeds`** — `node run.mjs errors` names the address and the command |
 | Slow, timing out, will it hold under load | **`performance-gateway`** |
 | Is this safe? Is this route protected? Is there a secret in the code? | **`security-gateway`** |
 | Imprint, privacy policy, GDPR, "what does the app store about people?" | **`compliance-check`**, `node run.mjs legal-check`; the inventory it reads from is `docs/data-protection.md` |

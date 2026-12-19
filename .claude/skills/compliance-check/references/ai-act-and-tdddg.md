@@ -73,11 +73,12 @@ grep -ril "gtag\|googletagmanager\|plausible\|posthog\|matomo\|mixpanel\|segment
 video:**
 
 ```bash
-grep -rn "youtube.com\|youtube-nocookie.com\|youtu.be\|player.vimeo.com" app components
+node run.mjs embed
+grep -rn "<iframe\|youtube.com\|youtube-nocookie.com\|youtu.be\|player.vimeo.com" app components modules
 ```
 
 **A hit is not automatically a finding — look at what is around it.** An embed
-built to the recipe renders exactly this URL, and reporting a correctly gated
+through `<Embed>` (`components/ui/embed.tsx`) asks first, and reporting a correctly gated
 video as a defect is how a check loses its authority. What makes it a finding is
 an `<iframe>` that is rendered unconditionally: no click, no state, no
 `hasConsent()` in front of it.
@@ -89,8 +90,8 @@ embed", and it is trivial to verify from the outside, which is why it gets
 found. `youtube-nocookie.com` reduces what is set and does **not** remove the
 contact, so it is not the fix.
 
-The fix is a gate: a still image of your own and a button, and the iframe comes
-into existence only after the click. The recipe is in
+The fix is `<Embed>`: a note and a button, and the iframe comes into existence
+only after the click. How to use it is in
 [`docs/visuals.md`](../../../../docs/visuals.md) → *A video from YouTube or Vimeo*,
 and the skill that builds it is **`visuals`**. **Self-hosting the video removes
 the question entirely** — a file in the app's own bucket contacts nobody and

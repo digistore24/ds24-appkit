@@ -121,6 +121,43 @@ describe("the cookie sweep, executed", () => {
 // the original defect: the hand-written version covered `/dashboard/community`
 // and missed `/dashboard/admin/community`.
 
+// ── The page policy, executed ───────────────────────────────────────────────
+//
+// What the policy SAYS is lib/embeds/policy.test.ts. Here: that a page gets one,
+// that its nonce is fresh and reaches the render, and that the router hands every
+// page to this file in the first place.
+describe("the page policy, executed", () => {
+  const request = async (path: string, headers: Record<string, string> = {}) => {
+    process.env.APP_ENV = "development";
+    const { default: proxy } = await import("./proxy");
+    const { NextRequest } = await import("next/server");
+    return proxy(new NextRequest(`http://localhost:3000${path}`, { headers }), undefined as unknown as NextFetchEvent);
+  };
+  const nonceOf = (response: Response) =>
+    /'nonce-([^']+)'/.exec(response.headers.get("content-security-policy") ?? "")?.[1];
+
+  it("🚨 a fresh nonce per request, and the page is told the same one", async () => {
+    const first = await request("/plans", { "x-nonce": "from-the-visitor" });
+    const second = await request("/plans");
+    expect(nonceOf(first)).toBeTruthy();
+    expect(nonceOf(first)).not.toBe(nonceOf(second));
+    // How Next carries a changed request header from here to the render.
+    expect(first.headers.get("x-middleware-request-x-nonce")).toBe(nonceOf(first));
+    expect(first.headers.get("x-middleware-request-content-security-policy")).toContain(nonceOf(first));
+  });
+
+  it("covers every page, and neither the API nor a file", async () => {
+    const { config } = await import("./proxy");
+    const rest = new RegExp(`^${config.matcher.at(-1)}$`);
+    for (const path of ["/impressum", "/datenschutz", "/account/confirm-email", "/embed/calculator", "/api-docs"]) {
+      expect(rest.test(path), path).toBe(true);
+    }
+    for (const path of ["/api/ipn", "/_next/static/x", "/brand/logo.svg", "/icon.png", "/manifest.webmanifest"]) {
+      expect(rest.test(path), path).toBe(false);
+    }
+  });
+});
+
 // ── /dashboard, executed — the redirect every protected page hangs on ──────
 //
 // Measured 2026-09-15: nothing in the suite had ever sent an anonymous request

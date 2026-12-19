@@ -80,7 +80,7 @@ const COLOR_UTILITIES =
  *
  * `input` is handled separately in `findRawElements` — its `type` decides.
  */
-const RAW_ELEMENTS = ["button", "select", "textarea", "table"];
+const RAW_ELEMENTS = ["button", "select", "textarea", "table", "iframe"];
 
 // ── Colour maths (WCAG 2.1, relative luminance) ──────────────────────────────
 

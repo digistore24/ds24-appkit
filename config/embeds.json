@@ -1,0 +1,9 @@
+{
+  "_comment": "Which other websites this app may load into its pages, and which websites may show this app inside theirs. The browser enforces it (a Content-Security-Policy built from this file by lib/embeds/policy.mjs). Change it with `node run.mjs embed`, not by hand: it knows the addresses of the common providers and refuses an entry that would open the app to everybody. The full story is docs/embeds.md. Keys beginning with an underscore are comments and are ignored.",
+  "_comment_mode": "What happens outside DEV. \"report\": nothing is blocked, what would have been blocked lands in the log and `node run.mjs errors --url https://…` shows it. \"enforce\": it is blocked. DEV always enforces, so a missing entry shows while somebody is building.",
+  "mode": "report",
+  "_comment_embeds": "What this app loads from elsewhere: a provider by name (\"youtube\"), or { \"origin\": \"https://widget.example.com\", \"for\": [\"frame\"], \"why\": \"…\" }.",
+  "embeds": [],
+  "_comment_embeddedBy": "Websites that may show this app's pages under /embed/ in an iframe. No other page can ever be framed.",
+  "embeddedBy": []
+}

@@ -4,6 +4,8 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
+import embedsFile from "./config/embeds.json";
+import { EMBED_PREFIX, embedConfigFrom, floorPolicy } from "./lib/embeds/policy.mjs";
 import { installedModules } from "./scripts/modules/installed.mjs";
 import { modulePageExtensions } from "./scripts/modules/page-extensions.mjs";
 import {
@@ -20,22 +22,18 @@ import {
 // another origin would carry that token out of the app, and the default a
 // browser applies is not something to leave to the browser.
 //
-// Deliberately NOT here: a Content-Security-Policy for the app's own PAGES.
-// Next.js emits inline scripts and styles, so a useful CSP needs per-request
-// nonces threaded through the app rather than a static header, and a
-// `unsafe-inline` policy pasted in to make it "green" would only look like
-// protection. That is its own piece of work — do it properly or not at all.
-// (`brandAssetHeaders` below is not that work and does not contradict it: a
-// static file needs no nonce, so there its policy can be the strict one.)
+// NOT here: the Content-Security-Policy of the app's own PAGES. It carries a
+// nonce per request, so `proxy.ts` sends it, built by `lib/embeds/policy.mjs`
+// from `config/embeds.json` (docs/embeds.md). What stands here is the floor under
+// it, for every response the proxy never sees: the API, files, the icons. Never
+// add a script or style rule to this file; without a nonce it could only be
+// `unsafe-inline`, which is a header that looks like protection.
 const securityHeaders = [
   // No Referer to other origins beyond the bare origin — keeps link tokens in.
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   // No MIME sniffing: an uploaded or echoed file cannot talk a browser into
   // treating it as script.
   { key: "X-Content-Type-Options", value: "nosniff" },
-  // The app is never framed (no iframe anywhere in it), so clickjacking against
-  // the money-adjacent admin pages and the account page is simply refused.
-  { key: "X-Frame-Options", value: "DENY" },
   // Browsers ignore this over plain HTTP, so it costs local development
   // nothing and protects a real deployment from the first request on.
   {
@@ -63,27 +61,24 @@ const securityHeaders = [
   // it, so it cannot navigate the app's own tab somewhere else while the buyer
   // is looking at the other one. Also measured absent on 2026-08-18.
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
-  // 🚨 The frame-ancestors directive, and NOTHING else — this is not the
-  // Content-Security-Policy the paragraph above declines to ship, and it is not
-  // a first step towards pasting one in. `frame-ancestors` is the one directive
-  // that needs no nonce, governs no script and no style, and cannot be made
-  // into a facade: it says who may frame this app, and the answer is nobody.
-  //
-  // It stands BESIDE `X-Frame-Options: DENY` rather than replacing it, because
-  // the two are read by different browsers — `X-Frame-Options` is what older
-  // ones understand, `frame-ancestors` is what the current ones consult and
-  // what they prefer when both arrive. `scripts/security/rungs/live.mjs`
-  // accepts either as protection and rates a present-but-weak policy, so this
-  // value is chosen to be the strictest one that check can see.
-  //
-  // ⚠️ `/brand/*` receives its own, much stricter `Content-Security-Policy`
-  // below, and both arrive on that response. Two CSP headers on one response
-  // are ANDed by the browser, never replaced — so the brand policy is tightened
-  // by this one, not loosened. `next.config.test.ts` pins that both rules are
-  // still there and in that order, because "additive" is a property of Next's
-  // `headers()` that a refactor could quietly lose.
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
 ];
+
+// Nobody may show this app inside their own page: clickjacking against the admin
+// pages and the account page is simply refused. Two headers because older browsers
+// read the first and current ones the second.
+//
+// 🚨 Everywhere except `/embed`, the one place whose pages CAN be shown elsewhere:
+// by the websites in `embeddedBy` (`config/embeds.json`), and by the app itself.
+// `X-Frame-Options` has no form that names a website, so those pages carry none.
+//
+// ⚠️ `/brand/*` receives its own, much stricter `Content-Security-Policy` below,
+// and it has to come AFTER these. `next.config.test.ts` pins that.
+const embeds = embedConfigFrom(embedsFile);
+const framingHeaders = [
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Content-Security-Policy", value: floorPolicy(embeds, "/") },
+];
+const embedHeaders = [{ key: "Content-Security-Policy", value: floorPolicy(embeds, EMBED_PREFIX) }];
 
 // The operator's own logo, under `public/brand/` — the ONE place this app
 // accepts an SVG (`CLAUDE.md` § Media; the long form is docs/design-system.md).
@@ -333,6 +328,9 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      { source: "/", headers: framingHeaders },
+      { source: "/((?!embed$|embed/).*)", headers: framingHeaders },
+      { source: "/embed/:path*", headers: embedHeaders },
       // After the blanket rule, so the brand folder gets both sets.
       { source: "/brand/:path*", headers: brandAssetHeaders },
     ];

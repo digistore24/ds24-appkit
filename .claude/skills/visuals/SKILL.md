@@ -189,7 +189,7 @@ Not a full pass; that is `ux-gateway`. This is the media-specific half:
 - Both themes. A picture with its own light background sitting on a dark page is
   the thing nobody sees, because nobody switches while building.
 - **No `<iframe>` at a video host without a consent gate in front of it.** That
-  one is not taste, it is § 25 TDDDG — the reference has the recipe, and
+  one is not taste, it is § 25 TDDDG — `<Embed>` is the gate (skill `embeds`), and
   `compliance-check` audits it.
 
 ## The rules

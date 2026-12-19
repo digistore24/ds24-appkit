@@ -835,52 +835,26 @@ device. That is § 25 TDDDG — consent required, no exception for "it is just a
 embed" — and it is exactly the kind of thing a supervisory authority checks
 because it takes ten seconds to verify from the outside.
 
-**Nothing may reach the video host before the visitor says yes.** So the page
-shows a still and a button, and the iframe comes into existence only afterwards:
+**Nothing may reach the video host before the visitor says yes.** `<Embed>` does
+that: it shows a note and a button, and the iframe comes into existence only after
+the click.
 
 ```tsx
-"use client";
-import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { Embed } from "@/components/ui/embed";
 
-import { Button } from "@/components/ui/button";
-import { Figure } from "@/components/ui/figure";
-
-export function VideoEmbed({ id, title, poster }: {
-  id: string; title: string; poster: string;
-}) {
-  const t = useTranslations("video");
-  const [agreed, setAgreed] = useState(false);
-
-  if (!agreed) {
-    return (
-      <div className="relative overflow-hidden rounded-md bg-muted">
-        {/* Your OWN still, from your own bucket. A thumbnail fetched from
-            youtube.com is the same contact this whole component prevents —
-            and `Figure` rather than `<img>` because that is the rule
-            everywhere else in this app. */}
-        <Figure src={poster} alt={title} width={1280} height={720}
-                className="w-full opacity-60" />
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center">
-          <p className="text-sm">{t("consentBody")}</p>
-          <Button onClick={() => setAgreed(true)}>{t("consentAction")}</Button>
-        </div>
-      </div>
-    );
-  }
-
-  // `youtube-nocookie.com` is not a substitute for the gate — it reduces what
-  // is set, it does not remove the contact. It belongs here, after the yes.
-  return (
-    <iframe
-      src={`https://www.youtube-nocookie.com/embed/${id}`}
-      title={title}
-      allowFullScreen
-      className="aspect-video w-full rounded-md"
-    />
-  );
-}
+<Embed
+  src="https://www.youtube-nocookie.com/embed/VIDEO_ID"
+  title="Welcome to the course"
+  poster="/welcome-still.jpg"
+/>
 ```
+
+Allow the provider once for this app, or the browser leaves the space empty:
+`node run.mjs embed allow youtube`, or `vimeo` ([`docs/embeds.md`](embeds.md)).
+
+The `poster` is your OWN still. A thumbnail fetched from youtube.com is the same
+contact the component prevents. And `youtube-nocookie.com` is no substitute for the
+click: it reduces what is set, it does not remove the contact.
 
 **Recording the yes: read this before reaching for `recordConsent()`.**
 
@@ -903,8 +877,8 @@ is worth doing, because a record is what demonstrates consent was given
 
 Then the four steps `compliance-check` prescribes: the purpose above, the
 wording as `consent.videoEmbed.title` / `.body` in **both** message files, ask
-with `<ConsentDialog>`, and gate the iframe on
-`hasConsent(memberId, "videoEmbed")` rather than on `useState`. Bump
+with `<ConsentDialog>`, and render the `<Embed>` only on
+`hasConsent(memberId, "videoEmbed")`. Bump
 `textVersion` whenever you change the sentence — everybody who agreed to the old
 one counts as unasked again.
 

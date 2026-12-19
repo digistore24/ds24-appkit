@@ -907,5 +907,12 @@
       "low": "faible"
     },
     "cta": "Ouvrir l'administration"
+  },
+  "embeds": {
+    "blockedTitle": "Bloqué : {name}",
+    "blockedBody": "Cette app ne charge que le contenu des sites que tu as autorisés. Dis à ton IA : « Autorise {name} dans cette app. » Cette note n'apparaît que pendant le développement.",
+    "blockedClose": "Masquer",
+    "consentBody": "Ce contenu vient de {name}. Si tu le charges, {name} connaîtra ton adresse IP et pourra enregistrer des données sur ton appareil.",
+    "consentAction": "Charger le contenu de {name}"
   }
 }

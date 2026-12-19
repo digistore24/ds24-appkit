@@ -40,14 +40,14 @@ Then the questions that apply to all of them, and to every server action:
 
 - **Security headers.** `next.config.ts` sets `Referrer-Policy`,
   `X-Content-Type-Options`, `X-Frame-Options`, HSTS, `Permissions-Policy`,
-  `Cross-Origin-Opener-Policy` and a CSP carrying `frame-ancestors 'none'` on
+  `Cross-Origin-Opener-Policy` and a CSP carrying `frame-ancestors` on
   every response, and switches `X-Powered-By` off (`poweredByHeader: false`).
-  Check they are still there and actually arriving. There is deliberately
-  **no CONTENT policy** — Next.js emits inline scripts, so a useful `script-src`
-  needs per-request nonces, and an `unsafe-inline` policy pasted in to look
-  green is not protection. `frame-ancestors` is the one directive that costs no
-  nonce work, and having it does not make the rest a finding: its absence is a
-  documented decision.
+  Check they are still there and actually arriving. The **page policy** (which
+  scripts and frames a page may load) comes from `proxy.ts` with a nonce per
+  request, built from `config/embeds.json`. Read that file: every entry is a
+  company whose content runs in this app, so ask whether each is still used, and
+  look twice at one that is allowed as `script`. An `unsafe-inline` pasted in to
+  look green is not protection, and `lib/embeds/policy.test.ts` refuses it.
   **Do not do this by hand:** `node run.mjs security-check --url https://…`
   asks the live domain for exactly these headers, the cookie flags and every
   `/dashboard` route with no session, and prints what each one is set to. The
