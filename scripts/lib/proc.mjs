@@ -54,6 +54,24 @@ const pathExtensions = () =>
     .map((extension) => extension.trim())
     .filter(Boolean);
 
+/**
+ * The file names `name` may have in a PATH folder, in the order to try them.
+ *
+ * 🚨 On Windows a name WITHOUT an extension is never a candidate itself. The
+ * Node installer puts a bash script called `npm` right next to `npm.cmd`;
+ * trying the bare name first found that one, and spawning it is ENOENT — so
+ * every command here that needs npm died (measured on Windows 11, 2026-12-19).
+ * The bare name counts only for whoever typed the extension themselves.
+ */
+export function commandFileNames(name, windows = isWindows, extensions = pathExtensions()) {
+  if (!windows) return [name];
+  const typed = extensions.some((extension) =>
+    name.toLowerCase().endsWith(extension.toLowerCase()),
+  );
+  const extended = extensions.map((extension) => name + extension);
+  return typed ? [name, ...extended] : extended;
+}
+
 /** Is `file` there, and would this system run it? */
 function runnable(file) {
   try {
@@ -81,12 +99,10 @@ export function whichCommand(command) {
   if (name.includes("/") || name.includes("\\")) return runnable(name) ? name : null;
 
   const directories = (process.env.PATH || "").split(delimiter).filter(Boolean);
-  // The name as written first — for whoever typed `npm.cmd` themselves — then
-  // the extensions Windows would have tried on their behalf.
-  const suffixes = isWindows ? ["", ...pathExtensions()] : [""];
+  const fileNames = commandFileNames(name);
   for (const directory of directories) {
-    for (const suffix of suffixes) {
-      const candidate = join(directory, name + suffix);
+    for (const fileName of fileNames) {
+      const candidate = join(directory, fileName);
       if (runnable(candidate)) return candidate;
     }
   }

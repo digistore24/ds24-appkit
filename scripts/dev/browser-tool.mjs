@@ -56,6 +56,7 @@ import {
  * Its own rule: `PLAYWRIGHT_BROWSERS_PATH` wins (`0` means "inside the
  * package", which no install here uses), otherwise a per-platform cache.
  * Parameters exist for the tests; a real call takes the machine it is on.
+ * The path is joined by the rules of `platform`, not of the machine asking.
  */
 export function playwrightBrowsersDir({
   env = process.env,
@@ -65,10 +66,10 @@ export function playwrightBrowsersDir({
   const override = env.PLAYWRIGHT_BROWSERS_PATH;
   if (override && override !== "0") return override;
   if (platform === "win32") {
-    return path.join(env.LOCALAPPDATA ?? path.join(home, "AppData", "Local"), "ms-playwright");
+    return path.win32.join(env.LOCALAPPDATA ?? path.win32.join(home, "AppData", "Local"), "ms-playwright");
   }
-  if (platform === "darwin") return path.join(home, "Library", "Caches", "ms-playwright");
-  return path.join(env.XDG_CACHE_HOME ?? path.join(home, ".cache"), "ms-playwright");
+  if (platform === "darwin") return path.posix.join(home, "Library", "Caches", "ms-playwright");
+  return path.posix.join(env.XDG_CACHE_HOME ?? path.posix.join(home, ".cache"), "ms-playwright");
 }
 
 /**

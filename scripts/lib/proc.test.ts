@@ -19,6 +19,7 @@ import {
   capture,
   cmdLine,
   cmdQuote,
+  commandFileNames,
   isWindows,
   openUrl,
   whichCommand,
@@ -99,6 +100,27 @@ describe("finding a command on the PATH", () => {
     // — that is what makes it the honest self-check for this function.
     const found = whichCommand(path.basename(process.execPath));
     expect(found).not.toBeNull();
+  });
+
+  // The Node installer ships a bash script `npm` beside `npm.cmd`. Finding the
+  // bare one first made every npm call on Windows an ENOENT.
+  it("never offers the extensionless name on Windows", () => {
+    const extensions = [".COM", ".EXE", ".BAT", ".CMD"];
+    expect(commandFileNames("npm", true, extensions)).toEqual([
+      "npm.COM",
+      "npm.EXE",
+      "npm.BAT",
+      "npm.CMD",
+    ]);
+    // Typed with its extension, the name is taken as written, and first.
+    expect(commandFileNames("npm.cmd", true, extensions)[0]).toBe("npm.cmd");
+    // Everywhere else the bare name is the only one there is.
+    expect(commandFileNames("npm", false, extensions)).toEqual(["npm"]);
+  });
+
+  it.runIf(isWindows)("finds npm as the shim cmd.exe can run, and it starts", async () => {
+    expect(whichCommand("npm")).toMatch(/\.cmd$/i);
+    expect((await capture("npm", ["--version"])).code).toBe(0);
   });
 
   it("takes a path that says where it is at its word", () => {

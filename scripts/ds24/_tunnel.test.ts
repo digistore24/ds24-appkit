@@ -109,8 +109,16 @@ describe("tunnel state", () => {
     return dir;
   }
 
-  afterEach(() => {
+  afterEach(async () => {
     process.chdir(original);
+    // A process that no longer answers is not yet one that has let go: Windows
+    // keeps its working directory locked until 'exit' arrives, and deleting the
+    // folder before that is EPERM. (rmSync's `maxRetries` does not retry it —
+    // measured on Node 26: 40 of 40 failed at once, 40 of 40 passed after 'exit'.)
+    for (const child of spawned) {
+      if (processAlive(child.pid) || child.exitCode !== null || child.signalCode !== null) continue;
+      await new Promise((resolve) => child.once("exit", resolve));
+    }
     for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
     vi.restoreAllMocks();
   });
