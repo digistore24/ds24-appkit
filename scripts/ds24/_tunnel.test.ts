@@ -374,7 +374,10 @@ describe("stopPid", () => {
 
     const outcome = await stopPid(child.pid, { graceMs: 500 });
 
-    expect(outcome).toBe("killed");
+    // Windows has no signal a process can swallow: `process.kill()` ends it at
+    // once, so the polite request already succeeds there. What must hold on
+    // every system is the line below — it is gone (field report 2026-11).
+    expect(outcome).toBe(process.platform === "win32" ? "stopped" : "killed");
     expect(processAlive(child.pid)).toBe(false);
   });
 

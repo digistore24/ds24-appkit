@@ -160,7 +160,10 @@ Five more things to do while it runs, and only the first is a command:
   nothing else in the app will ever mention. Why, and what the registry has to look
   like: *The order form's language* in that reference. The same goes for a
   `"sell": false` entry the sync says is still buyable at Digistore24 — that one
-  needs a hand in the vendor backend, and nothing else will ever raise it.
+  needs a hand in the vendor backend, and nothing else will ever raise it. And its
+  closing ℹ notes: an order form showing Digistore24's default product type
+  ("Kurse oder Webinare") or no picture is fixed by `productTypeId`/`imageId`, or
+  once in the backoffice — the sync never overwrites either.
 - **Say that their app's payment door has a public address for now** if the sync
   opened a Cloudflare Quick Tunnel for the IPN — it does that by itself while
   `APP_URL` is local, and they must not learn it from a log line later. Three

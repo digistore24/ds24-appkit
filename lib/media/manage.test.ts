@@ -26,6 +26,7 @@ import { join } from "node:path";
 
 import type { MediaRow } from "@/db/schema-media";
 import { blankComments } from "@/scripts/lib/source-text.mjs";
+import { toPosix } from "@/scripts/lib/posix-path.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -664,7 +665,7 @@ describe("every upload door enters the outer guard", () => {
           if (entry.name === "node_modules") continue;
           walk(rel);
         } else if (/\.(ts|tsx)$/.test(entry.name) && !entry.name.includes(".test.")) {
-          if (needle.test(blankComments(readFileSync(join(ROOT, rel), "utf8")))) hits.push(rel);
+          if (needle.test(blankComments(readFileSync(join(ROOT, rel), "utf8")))) hits.push(toPosix(rel));
         }
       }
     };

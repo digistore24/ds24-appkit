@@ -75,7 +75,7 @@
 // `node run.mjs ds24-sync --dry-run`.
 import { readFileSync } from "node:fs";
 import { ds24Call, requireApiKey, parseArgs } from "./_client.mjs";
-import { readProducts, writeProducts, extractProducts, idOf, contradictingProducts, sellFieldProblems, parkedTargets, adoptLegacyAsProd, appLanguages, languagesOf, productTargets, paymentOptionsOf, setProductId, setPayplan, ensureSyncId } from "./_products.mjs";
+import { readProducts, writeProducts, extractProducts, idOf, contradictingProducts, sellFieldProblems, parkedTargets, adoptLegacyAsProd, appLanguages, languagesOf, productTargets, paymentOptionsOf, setProductId, setPayplan, ensureSyncId, orderFormNotes } from "./_products.mjs";
 import {
   stampFor,
   noteOf,
@@ -200,8 +200,17 @@ function productData(key, def, language, existing = null) {
   // that predates the group (or a group recreated after deletion) is pulled
   // in on its next sync without anybody doing anything.
   if (groupId) data["data[product_group_id]"] = String(groupId);
-  // Product image: a publicly reachable URL, otherwise DS24 rejects it.
+  // Product image: a publicly reachable URL, otherwise DS24 rejects it — and
+  // even then only where the account may use image URLs (silently dropped
+  // otherwise). `imageId` names a picture from the backoffice's image library,
+  // which always works. Neither is sent unless the registry names it, so an
+  // image assigned in the backoffice survives the sync. (orderFormNotes)
   if (def.imageUrl) data["data[image_url]"] = def.imageUrl;
+  if (isDs24Id(def.imageId)) data["data[image_id]"] = String(def.imageId);
+  // The product TYPE the order form shows. Unsent, Digistore24 uses its
+  // default ("Kurse oder Webinare") on create and keeps whatever is set on
+  // update — so a type chosen in the backoffice is never overwritten.
+  if (isDs24Id(def.productTypeId)) data["data[product_type_id]"] = String(def.productTypeId);
   // Token packages are quantity products: exactly 1 package per purchase,
   // otherwise the credits no longer match the purchase.
   if (def.kind === "token") {
@@ -209,6 +218,11 @@ function productData(key, def, language, existing = null) {
     data["data[max_quantity]"] = "1";
   }
   return data;
+}
+
+/** A Digistore24 id as the registry may write it: a positive whole number, or its string. */
+function isDs24Id(value) {
+  return value != null && /^[1-9]\d*$/.test(String(value));
 }
 
 // The languages the app itself speaks. Resolved once — every entry is checked
@@ -241,6 +255,10 @@ function checkDefinition(key, def) {
     warn.push("kind=token without credits — no balance would be credited");
   if (def.imageUrl && !/^https:\/\//.test(def.imageUrl))
     warn.push("imageUrl is not an https URL — DS24 rejects it");
+  for (const field of ["imageId", "productTypeId"]) {
+    if (def[field] != null && !isDs24Id(def[field]))
+      warn.push(`${field} must be a Digistore24 id (a positive whole number) — it is not sent as it is`);
+  }
 
   // The language gap. It costs no sale — a visitor with no product in their
   // language is sent to another one (lib/digistore/products.ts →
@@ -654,6 +672,10 @@ for (const target of rows) {
   console.log(`✓ created: "${label}" (product_id=${newId}, language=${language})`);
   await syncPlans(newId);
 }
+
+// What the order form will show that the registry has not decided — notes,
+// not warnings: nothing is wrong, and the backoffice is a way out as well.
+for (const note of orderFormNotes(config.products)) console.log(`\nℹ ${note}`);
 
 // --- --prune: the products that are ours and are no longer wanted ----------
 //

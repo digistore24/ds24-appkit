@@ -26,7 +26,7 @@
 // reads source as TEXT goes through blankComments()") and
 // `scripts/lib/source-text.mjs` carries the measured post-mortem.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { blankComments } from "@/scripts/lib/source-text.mjs";
@@ -35,6 +35,7 @@ import { sniffMime } from "@/lib/media/sniff";
 import { brand, NO_BRAND } from "@/lib/brand";
 import { notChecked } from "@/lib/test-not-checked";
 import brandConfig from "@/config/brand.json";
+import { posixRelative } from "@/scripts/lib/posix-path.mjs";
 
 const ROOT = process.cwd();
 
@@ -94,7 +95,7 @@ function scan(
       const full = join(dir, entry);
       if (statSync(full).isDirectory()) walk(full);
       else if (CODE.test(entry)) {
-        consider(relative(ROOT, full), readFileSync(full, "utf8"));
+        consider(posixRelative(ROOT, full), readFileSync(full, "utf8"));
       }
     }
   };

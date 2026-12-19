@@ -32,6 +32,7 @@ import { join } from "node:path";
 
 import { describe, it, expect } from "vitest";
 import { blankComments as withoutComments } from "@/scripts/lib/source-text.mjs";
+import { toPosix } from "@/scripts/lib/posix-path.mjs";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
@@ -112,7 +113,7 @@ describe('"use server" files', () => {
   });
 
   for (const { file, code } of files) {
-    const relative = file.slice(ROOT.length);
+    const relative = toPosix(file.slice(ROOT.length));
 
     it(`${relative}: exports only async functions`, () => {
       expect(

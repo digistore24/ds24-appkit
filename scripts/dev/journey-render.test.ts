@@ -75,7 +75,7 @@ const MID = state({
  * renderer is handed a real derivation instead of a shape somebody typed.
  *
  * `READY` below is the same app one value earlier, and it is the needle: with
- * `APP_URL` still on localhost nothing implies 3.1 and phase 3 is current again.
+ * no prod sync yet (no `APP_URL_PROD`) nothing implies 3.1 and phase 3 is current again.
  */
 const LIVE = state({
   exists: { "docs/product-brief.md": true, "docs/plan.md": true },
@@ -84,7 +84,9 @@ const LIVE = state({
     DIGISTORE_API_KEY: "k",
     DIGISTORE_IPN_PASSPHRASE: "p",
     DIGISTORE_IPN_DOMAIN_ID: "d",
-    APP_URL: "https://kraftwerk.example",
+    APP_URL: "http://localhost:3000",
+    APP_URL_PROD: "https://kraftwerk.example",
+    DIGISTORE_IPN_DOMAIN_ID_PROD: "kraftwerk-prod-x1",
   },
   text: { "app/page.tsx": "<Hero>Lose ten kilos</Hero>", ...LEGAL },
   reportNames: [
@@ -94,7 +96,7 @@ const LIVE = state({
   ],
 });
 
-/** The same app the day before the launch: everything built, `APP_URL` still local. */
+/** The same app the day before the launch: everything built, no prod sync yet. */
 const READY = state({
   exists: { "docs/product-brief.md": true, "docs/plan.md": true },
   dirs: { "app/dashboard": { entries: ["coaching"], moduleOwned: [] } },
@@ -192,7 +194,8 @@ describe("exactly one Next: line", () => {
         DIGISTORE_API_KEY: "k",
         DIGISTORE_IPN_PASSPHRASE: "p",
         DIGISTORE_IPN_DOMAIN_ID: "d",
-        APP_URL: "https://kraftwerk.example",
+        APP_URL_PROD: "https://kraftwerk.example",
+        DIGISTORE_IPN_DOMAIN_ID_PROD: "kraftwerk-prod-x1",
       },
       text: { "app/page.tsx": "sells", ...LEGAL },
       reportNames: [
@@ -228,7 +231,7 @@ describe("exactly one Next: line", () => {
   it("🚨 needle: the same app one value earlier is still in phase 3", () => {
     // Without the implication this is what every deployed app looked like for
     // ever. Here it is the honest answer to a genuinely different question: with
-    // `APP_URL` on localhost, 3.2 is open, so nothing settles 3.1 and the next
+    // no `APP_URL_PROD` yet, 3.2 is open, so nothing settles 3.1 and the next
     // step is the server.
     expect(READY.currentPhase).toBe("live");
     expect(describeNext(READY)).toContain("set the server up");

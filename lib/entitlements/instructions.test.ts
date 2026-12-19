@@ -33,7 +33,8 @@
 import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { join, relative } from "node:path";
+import { join } from "node:path";
+import { posixRelative } from "@/scripts/lib/posix-path.mjs";
 
 /** The app root (this file sits in lib/entitlements/). */
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
@@ -337,7 +338,7 @@ describe("MUST_TEACH_THE_API", () => {
 describe("INSTRUCTION_FILES", () => {
   it("holds paths relative to the app root", () => {
     for (const relPath of INSTRUCTION_FILES) {
-      expect(relative(ROOT, join(ROOT, relPath))).toBe(relPath);
+      expect(posixRelative(ROOT, join(ROOT, relPath))).toBe(relPath);
       expect(existsSync(join(ROOT, relPath))).toBe(true);
     }
   });

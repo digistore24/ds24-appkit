@@ -174,8 +174,20 @@ export interface ProductDef {
   features?: string[];
   /** Highlights the plan on the page ("most popular"). */
   highlight?: boolean;
-  /** Product image for Digistore24 (publicly reachable URL). */
+  /**
+   * Product image for Digistore24 (publicly reachable https URL). ⚠️ Applied
+   * only where the vendor's account may use image URLs, and dropped silently
+   * otherwise — `imageId` is the way that always works.
+   */
   imageUrl?: string | null;
+  /** A picture from the Digistore24 image library, by its id — what to use when `imageUrl` does not show. */
+  imageId?: number | string | null;
+  /**
+   * The Digistore24 product type the ORDER FORM shows. Unset, a new product
+   * gets Digistore24's default ("Kurse oder Webinare") and an existing one
+   * keeps whatever the backoffice says — the sync sends it only when set here.
+   */
+  productTypeId?: number | string | null;
   /**
    * Is this offering on sale? **Absent means yes** — only a literal `false`
    * parks it.

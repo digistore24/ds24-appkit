@@ -77,6 +77,7 @@ import { ds24Call, requireApiKey, parseArgs, isYes } from "./_client.mjs";
 import { readProducts, syncedProductIds } from "./_products.mjs";
 import { resolveSyncEnv, syncEnvFromAppEnv, appUrlForEnv, envScopedKey } from "./_env.mjs";
 import { setEnvValue } from "../lib/env-write.mjs";
+import { previewParams, projectNameFrom } from "./_ipn-preview.mjs";
 import {
   CLOUDFLARED_MISSING,
   activeTunnelUrl,
@@ -257,7 +258,7 @@ let domainId = args.domain || null;
 let domainIdIsNew = false;
 if (!domainId) domainId = process.env[domainIdKey] || null;
 if (!domainId) {
-  const project = process.env.APP_NAME || process.cwd().split("/").filter(Boolean).pop() || "app";
+  const project = projectNameFrom(process.cwd(), process.env.APP_NAME);
   domainId = withRandomTail(
     env === "dev"
       ? slug(`local-${project}`)
@@ -327,10 +328,7 @@ if (!apply) {
       ? `DRY-RUN — existing IPN connection for domain "${domainId}" would be deleted and recreated:`
       : `DRY-RUN — new IPN connection for domain "${domainId}" would be set up:`,
   );
-  const preview = ipnSetupParams();
-  if (preview.sha_passphrase === "random")
-    preview.sha_passphrase = "<random — DS24 generates & returns it>";
-  console.log(JSON.stringify(preview, null, 2));
+  console.log(JSON.stringify(previewParams(ipnSetupParams(), passphraseKey), null, 2));
   console.log("\nNothing was changed. To execute: node run.mjs ds24-sync");
   process.exit(0);
 }

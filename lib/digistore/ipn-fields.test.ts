@@ -53,6 +53,7 @@ import { describe, it, expect } from "vitest";
 import { blankComments } from "@/scripts/lib/source-text.mjs";
 
 import vectors from "./ipn-vectors.json";
+import { toPosix } from "@/scripts/lib/posix-path.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -182,7 +183,7 @@ describe("the IPN fields this app reads", () => {
     for (const file of ipnReaders()) {
       for (const key of keysReadIn(file)) {
         read += 1;
-        const relative = file.slice(ROOT.length);
+        const relative = toPosix(file.slice(ROOT.length));
         const allowed = ELSEWHERE[key];
         if (capturedKeys.has(key)) continue;
         if (allowed && (!allowed.onlyIn || relative === allowed.onlyIn)) continue;

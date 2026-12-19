@@ -20,7 +20,9 @@
 // explaining why it is not used. A line that really has to carry one — a hint
 // printed for the user, say — is exempted with the marker `portability-ok`.
 import { describe, expect, it } from "vitest";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { blankComments as stripComments } from "@/scripts/lib/source-text.mjs";
 import {
@@ -252,6 +254,21 @@ const BINARY_EXTENSIONS = new Set<string>([
 ]);
 
 /** Everything shipped, minus what is generated or genuinely binary. */
+/** Files git stores with CRLF, or `null` where there is no git to ask. */
+function crlfInIndex(cwd: string = ROOT): string[] | null {
+  let listing: string;
+  try {
+    listing = execFileSync("git", ["ls-files", "--eol"], { cwd, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+  } catch {
+    return null;
+  }
+  const lines = listing.split(/\r?\n/).filter(Boolean);
+  if (lines.length === 0) return null; // not a repository yet, or nothing tracked
+  return lines
+    .filter((line) => /^i\/(crlf|mixed)\b/.test(line))
+    .map((line) => line.slice(line.indexOf("\t") + 1));
+}
+
 function shippedFiles(dir: string, found: string[] = []): string[] {
   const SKIP = new Set([".git", "node_modules", ".next", ".dev", "dist", "out"]);
   for (const entry of readdirSync(dir)) {
@@ -273,12 +290,42 @@ describe("everything ships with LF line endings", () => {
     expect(attributes).toMatch(/^\*\s+text=auto\s+eol=lf$/m);
   });
 
-  it("has no file with CRLF in it", () => {
-    const offenders = shippedFiles(ROOT)
+  it("has no file with CRLF in it — in what git STORES", () => {
+    // 🚨 The index, not the working tree. On Windows every editor and many
+    // tools write CRLF into the files on disk, and `eol=lf` above turns that
+    // back into LF on the way into git — so a CRLF on DISK is harmless, and a
+    // scan of the working tree was red on every Windows machine for good,
+    // which made the pre-commit gate refuse every commit (field report
+    // 2026-11). What must never happen is CRLF in a stored file: `git ls-files
+    // --eol` reports that as `i/crlf` or `i/mixed`. Without git (a copy that is
+    // not a repository) the working tree is the only thing there is to read.
+    const offenders = crlfInIndex() ?? shippedFiles(ROOT)
       .filter((file) => readFileSync(file, "utf8").includes("\r\n"))
       .map((file) => path.relative(ROOT, file));
 
     expect(offenders).toEqual([]);
+  });
+
+  it("🚨 the index check can SEE a stored CRLF (needle)", () => {
+    // A probe that cannot fire reports a clean tree for ever. A throwaway
+    // repository with autocrlf off and no attributes stores the bytes as they
+    // are, so the CRLF file must come back as an offender and the LF one not.
+    const dir = mkdtempSync(path.join(tmpdir(), "crlf-needle-"));
+    try {
+      const git = (...args: string[]) =>
+        execFileSync("git", ["-c", "core.autocrlf=false", ...args], { cwd: dir, stdio: "ignore" });
+      try {
+        git("init", "-q");
+      } catch {
+        return; // no git on this machine — the working-tree fallback is what runs then
+      }
+      writeFileSync(path.join(dir, "crlf.txt"), "a\r\nb\r\n");
+      writeFileSync(path.join(dir, "lf.txt"), "a\nb\n");
+      git("add", "crlf.txt", "lf.txt");
+      expect(crlfInIndex(dir)).toEqual(["crlf.txt"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("has no file with a raw NUL byte in it", () => {

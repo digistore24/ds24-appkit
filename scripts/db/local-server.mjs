@@ -17,8 +17,9 @@
 //
 // Everything it needs comes on the command line — the caller has already read
 // .env and is the one place that parses DATABASE_URL.
-import EmbeddedPostgres from "embedded-postgres";
+import { INITDB_FLAGS, loadEmbeddedPostgres } from "./local.mjs";
 
+const EmbeddedPostgres = await loadEmbeddedPostgres();
 const [, , dataDir, portArg, user, password, database] = process.argv;
 const port = Number(portArg);
 
@@ -31,6 +32,7 @@ const pg = new EmbeddedPostgres({
   // Never delete the data on stop — this is somebody's development database,
   // and `stop` is what happens at the end of every working day.
   persistent: true,
+  initdbFlags: INITDB_FLAGS,
   onLog: (message) => process.stdout.write(`${message}\n`),
   onError: (message) => process.stderr.write(`${message}\n`),
 });
@@ -53,6 +55,29 @@ if (database && database !== "postgres") {
   } catch {
     /* already there — the normal case from the second start on */
   }
+}
+
+// A cluster made before INITDB_FLAGS existed may still be WIN1252. Say so —
+// once per start, in the log `node run.mjs start` shows on failure — rather
+// than let the first umlaut fail somewhere nobody looks.
+try {
+  const client = pg.getPgClient();
+  await client.connect();
+  const { rows } = await client.query(
+    "SELECT pg_encoding_to_char(encoding) AS enc FROM pg_database WHERE datname = $1",
+    [database || "postgres"],
+  );
+  await client.end();
+  const enc = rows[0]?.enc;
+  if (enc && enc !== "UTF8") {
+    console.error(
+      `⚠ The local database is encoded as ${enc}, not UTF8 — text with umlauts or emoji will break.\n` +
+        "  It was created before this was fixed. A fresh one is UTF8: `node run.mjs db-nuke`, then\n" +
+        "  `node run.mjs start` (this deletes the LOCAL test data, never anything online).",
+    );
+  }
+} catch {
+  /* the check is a courtesy — a database that answers is what start waits for */
 }
 
 console.log(`✓ Postgres is listening on port ${port}.`);

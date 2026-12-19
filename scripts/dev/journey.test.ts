@@ -345,7 +345,8 @@ describe("next is exactly one row", () => {
         DIGISTORE_API_KEY: "k",
         DIGISTORE_IPN_PASSPHRASE: "p",
         DIGISTORE_IPN_DOMAIN_ID: "d",
-        APP_URL: "https://example.com",
+        APP_URL_PROD: "https://example.com",
+        DIGISTORE_IPN_DOMAIN_ID_PROD: "example-com-prod-x1",
       },
       text: {
         "app/page.tsx": "a page that sells the product",
@@ -424,7 +425,9 @@ describe("a live app", () => {
       DIGISTORE_API_KEY: "k",
       DIGISTORE_IPN_PASSPHRASE: "p",
       DIGISTORE_IPN_DOMAIN_ID: "d",
-      APP_URL: "https://kraftwerk.example",
+      APP_URL: "http://localhost:3000",
+      APP_URL_PROD: "https://kraftwerk.example",
+      DIGISTORE_IPN_DOMAIN_ID_PROD: "kraftwerk-prod-x1",
     },
     text: {
       "app/page.tsx": "<Hero>Lose ten kilos</Hero>",
@@ -436,8 +439,8 @@ describe("a live app", () => {
     reportNames: [`ux-${daysAgo(9)}.md`, `security-${daysAgo(9)}.md`, `performance-${daysAgo(9)}.md`],
   };
 
-  /** The same app before it went live — `APP_URL` still on localhost. */
-  const almost = { ...live, env: { ...live.env, APP_URL: "http://localhost:3000" } };
+  /** The same app before it went live — no prod sync has run yet. */
+  const almost = { ...live, env: { ...live.env, APP_URL_PROD: "", DIGISTORE_IPN_DOMAIN_ID_PROD: "" } };
 
   it("reads 3.1 as done because 3.2 is, and says which step answered it", () => {
     const state = journeyState(facts(live));
@@ -478,11 +481,11 @@ describe("a live app", () => {
   });
 
   it("🚨 puts no .env value into the implied row's evidence", () => {
-    // The implication's proof is `APP_URL`, and the journey prints the KEYS of the
+    // The implication's proof is `APP_URL_PROD`, and the journey prints the KEYS of the
     // .env and never their contents. A sentence quoting the domain would be that
     // rule broken in the one place nobody would look for it.
     const secret = "sk-live-do-not-print-me";
-    const state = journeyState(facts({ ...live, env: { ...live.env, APP_URL: `https://${secret}.example` } }));
+    const state = journeyState(facts({ ...live, env: { ...live.env, APP_URL_PROD: `https://${secret}.example` } }));
     const hosting = state.rows.find((row) => row.skill === "setup-hosting")!;
     expect(hosting.state).toBe("done");
     expect(hosting.evidence).not.toContain(secret);
@@ -740,11 +743,25 @@ describe("a row that needs a module", () => {
 
 describe("a value that ships filled in", () => {
   it("does not count as an answer while it still says localhost", () => {
-    // `APP_URL` is always SET — it ships as a localhost address — so presence
-    // proves nothing and `notValue` is the whole question.
-    expect(stateOf({ env: { APP_URL: "http://localhost:3000" } }, "go-live")).toBe("open");
-    expect(stateOf({ env: { APP_URL: "https://kraftwerk.example" } }, "go-live")).toBe("done");
-    expect(stateOf({ env: { APP_URL: "" } }, "go-live")).toBe("open");
+    // Go-live is proven by what `ds24-sync --env prod` leaves: the live address
+    // and the prod IPN connection. A localhost APP_URL_PROD proves nothing.
+    const prodIpn = { DIGISTORE_IPN_DOMAIN_ID_PROD: "kraftwerk-prod-x1" };
+    expect(stateOf({ env: { ...prodIpn, APP_URL_PROD: "http://localhost:3000" } }, "go-live")).toBe("open");
+    expect(stateOf({ env: { ...prodIpn, APP_URL_PROD: "https://kraftwerk.example" } }, "go-live")).toBe("done");
+    expect(stateOf({ env: { APP_URL_PROD: "https://kraftwerk.example" } }, "go-live")).toBe("open");
+  });
+
+  it("🚨 reads go-live as done while APP_URL stays local, as the docs demand", () => {
+    // Field report 2026-11: the trace was `APP_URL` itself, which DEPLOY.md and
+    // go-live tell the operator to leave on localhost — so on the machine they
+    // build on, the step could never be ticked.
+    const env = {
+      APP_URL: "http://localhost:3000",
+      APP_URL_PROD: "https://kraftwerk.example",
+      DIGISTORE_IPN_DOMAIN_ID_PROD: "kraftwerk-prod-x1",
+    };
+    expect(stateOf({ env }, "go-live")).toBe("done");
+    expect(stateOf({ env: { APP_URL: "https://kraftwerk.example" } }, "go-live")).toBe("open");
   });
 
   it("does not count an AI binding that is still auto", () => {
@@ -916,7 +933,8 @@ describe("every row says why it is in the state it is in", () => {
           DIGISTORE_API_KEY: secret,
           DIGISTORE_IPN_PASSPHRASE: secret,
           DIGISTORE_IPN_DOMAIN_ID: secret,
-          APP_URL: `https://${secret}.example`,
+          APP_URL_PROD: `https://${secret}.example`,
+          DIGISTORE_IPN_DOMAIN_ID_PROD: secret,
         },
       }),
     ).rows;

@@ -230,7 +230,7 @@ Fields worth knowing before you design anything:
 | `ipn_config_domain_id` | the `domain_id` passed to `ipnSetup` |
 | `custom` | whatever the app sent as `tracking[custom]`, returned on *every* later event for that purchase. Documented as `string(63)`, and the identity pairs already fill most of it. 🚨 **It does not decide what was bought** — see *Who decides which product was bought* below |
 | `api_mode` | `live` or `test`. Test purchases arrive as `test` — whether made with the test-purchase cookie or with the testpay parameter that DEV checkout links append by themselves (`node run.mjs ds24-testpay`). The template deliberately processes `test` events exactly like `live` ones: that identical path is what makes a test purchase prove the chain. An operator who wants test orders segregated in PROD branches on this field — nothing in the template does |
-| `order_id` | stable across all transactions of one order → the idempotency key, **and the key everything downstream hangs on**: the grant, the subscription mirror and the auto top-up mandate are all stored under it (columns named `ds24_purchase_id`, for historical reasons). A refund carries the same value as the payment it reverses, which is what lets it close what the payment opened |
+| `order_id` | stable across all transactions of ONE order → the idempotency key, **and the key everything downstream hangs on**: the grant, the subscription mirror and the auto top-up mandate are all stored under it (columns named `ds24_purchase_id`, for historical reasons). A refund carries the same value as the payment it reverses, which is what lets it close what the payment opened. 🚨 **An upsell or order bump bought in the same checkout is a separate order with its OWN `order_id`** — seen on a customer's real test purchase, 2026-11 (there: the first order's number with a digit appended; do not rely on the shape, only on it being different). So "purchase and upsell share an order id, the upsell overwrites the order row" is not a finding; an agent that reports it as one has applied this row to two orders (field report 2026-11, a rebuild nobody needed) |
 | ~~`purchase_id`~~ | 🚨 **there is no such IPN field.** It is in no parameter table Digistore24 publishes, and a captured live `on_payment` of 173 parameters does not carry it (`lib/digistore/ipn-vectors.json` → `captured-on-payment`). The name belongs to the **API**, where `getPurchase` documents it as *"the Digistore24 order id"* — the same value, under a different name, in a different place. Reading it out of a payload is what cost every app built from this template its grants: the order was written, the webhook answered 200, and the paying customer got nothing (`lib/digistore/payment-event.ts` carries the post-mortem; `lib/digistore/ipn-fields.test.ts` is what now refuses the whole class) |
 
 ### Who decides which product was bought
@@ -420,6 +420,47 @@ token packages out in a three-column grid
 (`lib/digistore/plan-sections.ts`), so a ladder of three fills it; one package
 on its own is a single card, which is also fine.
 
+### What the order form shows — `productTypeId`, `imageUrl`, `imageId`
+
+Two things on the buyer's order form are Digistore24's unless an entry says
+otherwise, and both have surprised operators:
+
+- **The product type.** A product created without `product_type_id` gets
+  Digistore24's default type — "Kurse oder Webinare" — whether it sells a
+  course, a SaaS subscription or a credit pack. `"productTypeId": <id>` sets it.
+- **The picture.** `imageUrl` (https) is applied **only where the account may
+  use image URLs**; elsewhere Digistore24 drops it without a word and the sync
+  still reports the product as updated. A picture uploaded to the backoffice's
+  image library always works — `"imageId": <id>` names it.
+
+**Neither is sent unless the entry names it**, so a type or a picture chosen
+in the Digistore24 backoffice survives every later sync — that is the way out
+when the id is not at hand. `ds24-sync` closes with a note (ℹ) naming the
+offerings that have no type, or only an image URL.
+
+### Taking over a product that already exists at Digistore24
+
+The ids under `productIds.<env>.<lang>` are written by the sync, but writing
+one in **by hand is the supported way to adopt a product that already exists**
+— one made in the backoffice, or by another tool. The sync matches by that id
+FIRST (`scripts/ds24/_match.mjs`), so:
+
+1. Put the product's id into the right slot — the environment it belongs to
+   (`prod` for the product you sell, never `dev`) and the language of its order
+   form. A number or its string, nothing else in the slot.
+2. `node run.mjs ds24-sync --env <env> --dry-run` — that product must appear as
+   **would update**, not as would create. If it says create, the id is in the
+   wrong slot.
+3. Then the real run. ⚠️ **From now on the registry is the author**: name,
+   description, thank-you URL and the payment plans are written from this file on
+   every sync. Copy what the product says today into the entry FIRST, or the
+   first sync replaces it.
+
+The shipped tests check the SHAPE of this file, never which products are in
+it — a registry holding only your own offering passes them. A red test after
+this is about the JSON (a missing comma, a price missing on a way to pay, an id
+in the wrong slot), and `node run.mjs ds24-sync --dry-run` names the entry.
+
 ### Keeping an entry without selling it — `"sell"`
 
 An entry with `"sell": false` stays in the registry as a shape to copy from,
@@ -475,16 +516,24 @@ Four things follow, and none of them is optional reading:
 
 ### The checkout
 
-One base product per offer **and language** at Digistore24; **the price does
-not live there**.
-The API discards `data[amount]`, so `priceCents`, `currency` and
-`billingInterval` travel with each `createBuyUrl` call as `payment_plan[…]`.
-There is a `createPaymentPlan` API and this template deliberately does not use
-it — a stored plan puts the price in a second place that drifts, and a stored
-plan is fixed: free trials (`test_interval`), upgrades and downgrades
-(`upgrade_order_id`), vouchers and per-link affiliate commissions all only work
-when the plan travels with the checkout call. **One price, one place.**
-Details: `docs/digistore-createbuyurl.md`, `docs/digistore-billing-modes.md`.
+One base product per offer **and language** at Digistore24, and **the price is
+authored in the registry**, never at Digistore24. The API discards
+`data[amount]`, so the price reaches Digistore24 two ways, both copied from the
+registry:
+
+- **as stored payment plans** — `ds24-sync` writes one per way to pay with
+  `createPaymentplan` / `updatePaymentplan` (`scripts/ds24/_plans.mjs`), because
+  the product's own order form, an affiliate's direct link and the buyer's
+  interval switch all charge whatever plans hang on the product;
+- **with every checkout call** — `createBuyUrl` still sends `payment_plan[…]`,
+  and goes back to pricing inline whenever the stored plan has drifted from the
+  registry (`payplanMatches()` in `lib/digistore/products.ts`). Free trials
+  (`test_interval`), upgrades (`upgrade_order_id`), vouchers and per-link
+  affiliate commissions only work that way.
+
+**One price, one place** — the registry; Digistore24 holds a copy that
+`ds24-sync` refreshes. Details:
+`docs/digistore-createbuyurl.md`, `docs/digistore-billing-modes.md`.
 
 ### The plan on the product — the price you did NOT set
 
@@ -495,11 +544,11 @@ the single most confusing thing about this integration.
 **A Digistore24 product created without a payment plan does not have none — it
 has Digistore24's default.** (Observed 2026-09-02 on a real account: 27,00 €,
 single payment. Look at your own product rather than trusting that number; what
-does not change is that *some* plan is there.) This template cannot set it —
-`data[amount]` is discarded — and deliberately does not create one, for the
-reasons one paragraph up. So it is there, it is not yours, and **it is what your
-Digistore24 backoffice shows you** next to a product your app sells for
-something else. Nothing is broken. There is nothing to repair.
+does not change is that *some* plan is there.) `data[amount]` cannot change
+it, and **until `ds24-sync` has written this product's own plans it is the only
+one there** — what your Digistore24 backoffice shows you next to a product your
+app sells for something else. Everything below describes that window: a product
+created by hand, or one the sync has not reached yet.
 
 **Every link the app hands out ignores it.** `buildBuyUrlBody()`
 (`lib/digistore/buyUrl.ts`) sends a complete `payment_plan[…]` on every single
@@ -545,12 +594,13 @@ line `[ipn] order … unattributed` therefore says nothing whatever about where 
 order came from. What distinguishes the two is the **amount** — your registry
 price, or the product's own plan — and nothing in the app compares them today.
 
-**What to do about it: know that it is there.** Do not maintain a matching plan
-at Digistore24 — that is the second price list the paragraph above rules out,
-and it would not close the door anyway: a matching plan makes a direct order
-charge the right money, it does not turn a single payment into a subscription.
-Read `node run.mjs ds24-approval --apply` as what it is: the moment your order
-form becomes publicly findable. And when an order surprises you, read its
+**What to do about it: let `ds24-sync` write the plans, and never edit one by
+hand at Digistore24.** The sync writes a plan per way to pay — a subscription
+as a subscription — so the order form charges the registry's price on the
+registry's terms. A plan typed into the backoffice is the second price list
+the paragraph above rules out. Read `node run.mjs ds24-approval --apply` as what
+it is: the moment your order form becomes publicly findable — run it after the
+sync, never before. And when an order surprises you, read its
 amount — `/dashboard/admin/purchases`, or
 `node run.mjs ds24-purchase --order ABC12345`.
 

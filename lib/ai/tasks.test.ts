@@ -134,7 +134,19 @@ describe("config/ai-models.json", () => {
     // test), so the assistant's handbook is still billed once an hour rather
     // than once every five minutes. What changed is that the guarantee no
     // longer needs a line naming one company in a config that ships portable.
+    //
+    // ONLY where the provider IS "auto". A task the operator bound to a named
+    // company carries that company's options by design — a low reasoning
+    // effort on a long evaluation is exactly what keeps it under the token
+    // ceiling (field report 2026-11, MPU-Simulator: the shipped test forbade
+    // it on every task, so the fix meant editing a template test).
+    const raw = models as {
+      default?: { provider?: string };
+      tasks?: Record<string, { provider?: string }>;
+    };
+    const providerOf = (task: string) => raw.tasks?.[task]?.provider ?? raw.default?.provider ?? AUTO;
     for (const [task, binding] of Object.entries(allBindings())) {
+      if (providerOf(task) !== AUTO) continue;
       expect(Object.keys(binding.providerOptions), `task ${task}`).toEqual([]);
     }
   });

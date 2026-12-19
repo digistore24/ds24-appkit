@@ -273,6 +273,28 @@ describe("both database drivers are handled", () => {
     expect(install![1]).toContain('"--no-save"');
     expect(install![1]).not.toContain("--save");
   });
+
+  it("🚨 and it lives in a folder of its own, where the app's `npm install` cannot prune it", () => {
+    // Installed into the app's node_modules with --no-save it was extraneous,
+    // and the next `npm install` removed it while Postgres was running from it
+    // (field report 2026-11). Both halves: the fetch targets the runtime
+    // folder, and the server never resolves the package from the app.
+    const src = read("scripts/db/local.mjs");
+    const install = src.match(/runNpm\(\[([^\]]*)\]\)/)![1];
+    expect(install).toContain('"--prefix", PG_RUNTIME_DIR');
+    expect(src).toMatch(/PG_RUNTIME_DIR = `\$\{DEV_DIR\}\/pg-runtime`/);
+    const server = read("scripts/db/local-server.mjs");
+    expect(server).not.toMatch(/from\s+["']embedded-postgres["']/);
+    expect(server).toContain("loadEmbeddedPostgres()");
+  });
+
+  it("a new local cluster is UTF8 on every system", () => {
+    // Without the flag initdb takes the system encoding — WIN1252 on a German
+    // Windows, where production is UTF8 (field report 2026-11).
+    const src = read("scripts/db/local.mjs");
+    expect(src).toMatch(/INITDB_FLAGS = \[[^\]]*"--encoding=UTF8"/);
+    expect(read("scripts/db/local-server.mjs")).toContain("initdbFlags: INITDB_FLAGS");
+  });
 });
 
 // The closing line of `node run.mjs doctor` is the one sentence a beginner acts

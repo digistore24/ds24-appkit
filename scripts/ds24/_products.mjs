@@ -540,3 +540,39 @@ export function extractProducts(data) {
 export function idOf(p) {
   return p.product_id ?? p.id ?? null;
 }
+
+/**
+ * What the ORDER FORM will show that the registry does not decide — said once
+ * per run, as notes rather than counted warnings: nothing here is wrong input,
+ * it is input the operator has not given yet, and both have a way out that
+ * does not need this file at all.
+ *
+ * Field report 2026-11, two apps:
+ *   - every order form read "Kurse oder Webinare" — a product created without
+ *     `product_type_id` gets Digistore24's default type, whatever is sold;
+ *   - the picture from `imageUrl` never arrived — Digistore24 applies an image
+ *     URL only on accounts it allows that for, and drops it silently otherwise.
+ * The sync never SENDS either field unless the registry names it, so a type or
+ * a picture set in the backoffice survives every later sync.
+ */
+export function orderFormNotes(products) {
+  const entries = Object.entries(products ?? {}).filter(([, def]) => isSold(def));
+  const notes = [];
+  const typeless = entries.filter(([, def]) => def.productTypeId == null).map(([key]) => key);
+  if (typeless.length > 0) {
+    notes.push(
+      `No productTypeId for ${typeless.join(", ")} — their order forms show Digistore24's default ` +
+        `product type (e.g. "Kurse oder Webinare"). Set the right type on the product in the ` +
+        `Digistore24 backoffice (the sync leaves it alone), or put its id into "productTypeId".`,
+    );
+  }
+  const urlOnly = entries.filter(([, def]) => def.imageUrl && def.imageId == null).map(([key]) => key);
+  if (urlOnly.length > 0) {
+    notes.push(
+      `imageUrl for ${urlOnly.join(", ")}: Digistore24 takes an image URL only where your account ` +
+        `allows it, and says nothing when it drops one. If the order form shows no picture, upload ` +
+        `it to the image library in the backoffice and assign it there, or put its id into "imageId".`,
+    );
+  }
+  return notes;
+}

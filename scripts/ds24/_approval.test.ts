@@ -543,3 +543,28 @@ suite("isDue", () => {
     expect(isDue({ checkedAt: now + 5 * DAY }, now)).toBe(true);
   });
 });
+
+suite("approvalRefusalHelp — a refused request says what to check, not only what the API said", () => {
+  it("keeps Digistore24's words and names the two product prerequisites", async () => {
+    const { approvalRefusalHelp } = await import("./_approval.mjs");
+    const out = approvalRefusalHelp({
+      label: "Inventurklar (de)",
+      where: "Digistore24 Germany",
+      message: "DS24 HTTP 400 (updateProduct): falscher Parametertyp beim 2. Parameter data[approval_status]",
+    });
+    expect(out).toContain("falscher Parametertyp");
+    expect(out).toContain("Inventurklar (de)");
+    expect(out).toMatch(/test order/);
+    expect(out).toMatch(/quick-start checklist/);
+    expect(out).toMatch(/backoffice/);
+  });
+
+  it("is what request-approval.mjs prints, and the run goes on to the next product", () => {
+    const src = readFileSync(new URL("./request-approval.mjs", import.meta.url), "utf8");
+    const call = src.indexOf('ds24Call("updateProduct"');
+    const handler = src.indexOf("approvalRefusalHelp({", call);
+    expect(call).toBeGreaterThan(0);
+    expect(handler).toBeGreaterThan(call);
+    expect(src.slice(handler, handler + 200)).toMatch(/refused\+\+;\s*continue;/);
+  });
+});

@@ -40,6 +40,7 @@
 // Env: DIGISTORE_API_KEY (writable), optionally APP_LANG,
 //      DIGISTORE_SITEOWNER_ID, DIGISTORE_APPROVAL_CHECK.
 import {
+  approvalRefusalHelp,
   dropApprovalCache,
   hasApprovalList,
   isMarketplaceActive,
@@ -281,10 +282,20 @@ try {
     }
 
     attempted = true;
-    await ds24Call("updateProduct", apiKey, {
-      product_id: String(productId),
-      [`data[approval_status][${siteowner}]`]: status,
-    });
+    try {
+      await ds24Call("updateProduct", apiKey, {
+        product_id: String(productId),
+        [`data[approval_status][${siteowner}]`]: status,
+      });
+    } catch (err) {
+      // One refused product must not hide the rest: a bilingual plan is two
+      // products, and the second one is the one nobody remembers to submit.
+      // The raw API sentence alone sent people hunting a parameter bug that
+      // was a product not ready for review (approvalRefusalHelp).
+      console.error(approvalRefusalHelp({ label, where, message: err.message }));
+      refused++;
+      continue;
+    }
     console.log(`✓ Approval "${status}" requested: "${label}" at ${where} [id=${siteowner}] (was ${currentNote})`);
   }
 } finally {

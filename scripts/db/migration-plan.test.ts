@@ -11,8 +11,10 @@
 import { describe, expect, it } from "vitest";
 import { chainSummary, migrationChains } from "./migration-plan.mjs";
 import { availableModules, loadModules } from "../modules/registry.mjs";
+import { fileURLToPath } from "node:url";
 
-const ROOT = new URL("../../", import.meta.url).pathname;
+// fileURLToPath, never `.pathname`: on Windows that is "/C:/…", which no read reaches.
+const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
 describe("which of this tree's modules bring a migration chain", () => {
   // Every module in the tree, not the installed list: `config/modules.json`

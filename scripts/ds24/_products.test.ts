@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   contradictingProducts,
   productIdsOf,
@@ -576,5 +577,41 @@ describe("productTargets over the shipped registry", () => {
 
   it("has a syncId slot, so ownership is answerable from the first sync on", () => {
     expect(Object.hasOwn(shipped, "syncId")).toBe(true);
+  });
+});
+
+describe("orderFormNotes — what the order form shows that the registry did not decide", () => {
+  it("names the offerings with no product type, and only sold ones", async () => {
+    const { orderFormNotes } = await import("./_products.mjs");
+    const notes = orderFormNotes({
+      basic: { name: "Basic" },
+      typed: { name: "Typed", productTypeId: 12 },
+      parked: { name: "Parked", sell: false },
+    });
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toContain("basic");
+    expect(notes[0]).not.toContain("typed");
+    expect(notes[0]).not.toContain("parked");
+    expect(notes[0]).toContain("Kurse oder Webinare");
+  });
+
+  it("warns that an image URL alone may be dropped, and is quiet once imageId is set", async () => {
+    const { orderFormNotes } = await import("./_products.mjs");
+    const both = { productTypeId: 1, imageUrl: "https://x/p.png" };
+    expect(orderFormNotes({ a: both }).join("\n")).toContain("image library");
+    expect(orderFormNotes({ a: { ...both, imageId: 7 } })).toEqual([]);
+  });
+});
+
+describe("the sync sends type and picture only when the registry names them", () => {
+  const src = readFileSync(new URL("./sync-products.mjs", import.meta.url), "utf8");
+
+  it("writes image_id and product_type_id behind the id check", () => {
+    expect(src).toContain('if (isDs24Id(def.imageId)) data["data[image_id]"]');
+    expect(src).toContain('if (isDs24Id(def.productTypeId)) data["data[product_type_id]"]');
+  });
+
+  it("prints the order-form notes", () => {
+    expect(src).toContain("orderFormNotes(config.products)");
   });
 });

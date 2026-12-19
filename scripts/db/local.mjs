@@ -19,6 +19,8 @@
 // ask the database whether it is up rather than hunt for it in a process table.
 import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { spawn } from "node:child_process";
 import { portInUse } from "../dev/ports.mjs";
 import { readEnvValue } from "../lib/env-write.mjs";
@@ -42,6 +44,38 @@ const READY_TIMEOUT_MS = 60_000;
 // about this particular version, and it is why the version is written out in
 // full instead of as a range (a `^16` would match nothing).
 const PACKAGE = "embedded-postgres@16.14.0-beta.17";
+
+// 🚨 Where the package lives: a folder of its OWN, never the app's node_modules.
+// Installed there with `--no-save`, it was "extraneous" to npm, and the next
+// `npm install` in the app pruned it — binaries and all, while the server was
+// running from them (field report 2026-11, Windows: a locked half-deleted
+// package). Nothing ever runs npm in this folder except the fetch below.
+export const PG_RUNTIME_DIR = `${DEV_DIR}/pg-runtime`;
+
+/** A require() rooted in the runtime folder, so the package resolves from THERE. */
+function runtimeRequire() {
+  return createRequire(resolve(PG_RUNTIME_DIR, "package.json"));
+}
+
+/**
+ * The EmbeddedPostgres class, loaded from the runtime folder. The server
+ * script calls this rather than `import "embedded-postgres"`, which would look
+ * in the app's node_modules — the one place the package must not be.
+ */
+export async function loadEmbeddedPostgres() {
+  const entry = runtimeRequire().resolve("embedded-postgres");
+  return (await import(pathToFileURL(entry).href)).default;
+}
+
+/**
+ * Flags for initdb, i.e. for a NEW cluster. UTF8, always: without it initdb
+ * takes the system's encoding, and on a German Windows that is WIN1252 — every
+ * umlaut a member types then fails or turns to garbage, while production runs
+ * UTF8 (field report 2026-11). Only the encoding is pinned, not the locale:
+ * Postgres accepts UTF8 with any locale on Windows, and with C or a UTF-8
+ * locale everywhere else.
+ */
+export const INITDB_FLAGS = ["--encoding=UTF8"];
 
 /** The PID of a running local Postgres, or null. */
 export function runningPid() {
@@ -81,7 +115,7 @@ export function connection() {
 /** Is the package there? It is installed on demand, not shipped. */
 function packageInstalled() {
   try {
-    createRequire(import.meta.url).resolve("embedded-postgres");
+    runtimeRequire().resolve("embedded-postgres");
     return true;
   } catch {
     return false;
@@ -100,10 +134,15 @@ async function installPackage() {
   // embedded Postgres by default" reads the app's OWN package.json, so a
   // `--save-dev` here turned that test red on every Docker-less machine after
   // the first `setup` — and the pre-commit hook then refused every commit in
-  // a freshly set up app (reported 2026-09-07, a Mac without Docker). A later
-  // `npm install` may prune it as extraneous; `packageInstalled()` above
-  // notices and this function fetches it again, from npm's cache.
-  const code = await runNpm(["install", "--no-save", PACKAGE]);
+  // a freshly set up app (reported 2026-09-07, a Mac without Docker). And it
+  // goes into PG_RUNTIME_DIR, not the app (see there): a folder with a
+  // package.json of its own, so npm stops walking up to the app's.
+  mkdirSync(PG_RUNTIME_DIR, { recursive: true });
+  const manifest = resolve(PG_RUNTIME_DIR, "package.json");
+  if (!existsSync(manifest)) {
+    writeFileSync(manifest, `${JSON.stringify({ name: "pg-runtime", private: true }, null, 2)}\n`);
+  }
+  const code = await runNpm(["install", "--no-save", "--no-audit", "--no-fund", "--prefix", PG_RUNTIME_DIR, PACKAGE]);
   if (code !== 0) {
     throw new Error(
       `✗ ${PACKAGE} could not be installed.\n` +

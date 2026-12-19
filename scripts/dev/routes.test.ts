@@ -15,8 +15,10 @@
 import { describe, expect, it } from "vitest";
 
 import { collectPageRoutes } from "./routes.mjs";
+import { fileURLToPath } from "node:url";
 
-const ROOT = new URL("../../", import.meta.url).pathname;
+// fileURLToPath, never `.pathname`: on Windows that is "/C:/…", which no read reaches.
+const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const routes = collectPageRoutes({ cwd: ROOT });
 
 describe("collectPageRoutes", () => {

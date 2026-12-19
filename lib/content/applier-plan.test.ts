@@ -34,6 +34,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { resolveImport } from "@/scripts/lib/import-graph.mjs";
 import { blankComments } from "@/scripts/lib/source-text.mjs";
+import { toPosix } from "@/scripts/lib/posix-path.mjs";
 
 vi.mock("@/db", () => ({ applierSql: {} }));
 
@@ -415,7 +416,7 @@ describe("🚨 nothing on this tool's code path can WRITE to the media store", (
     // enumerator, the module registry, `db/index.ts` and every schema slice —
     // and a walk that quietly stopped at the first specifier would still be
     // "greater than two".
-    const walked = [...seen].map((file) => file.slice(APP_ROOT.length + 1));
+    const walked = [...seen].map((file) => toPosix(file.slice(APP_ROOT.length + 1)));
     for (const file of [
       "db/schema.ts",
       "db/index.ts",

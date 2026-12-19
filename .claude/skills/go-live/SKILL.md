@@ -122,6 +122,13 @@ one, and only **after the app is deployed and answers**: registering the IPN nee
    the second gets forgotten. **A Direct Seller has no approval step at all**: the
    command says so and writes nothing. That rule and every refusal `--apply` makes on
    purpose: [`docs/digistore-integration.md`](../../../docs/digistore-integration.md).
+   🚨 **Digistore24 refuses a product that is not ready for review, and its words
+   name a parameter** ("falscher Parametertyp … data[approval_status]"). Reported
+   twice: it wanted a **test order for that product** first, and its **quick-start
+   checklist complete** — a plan the sync wrote counted only after it was opened
+   and saved once in the backoffice. The command now says so per product and goes
+   on with the rest; tell the user those two steps, then run it again or let them
+   request the approval on the product in the backoffice. Never "fix" the request.
    ⚠️ **Approval is a marketplace LISTING, so it is also the moment the product's
    own order form becomes something strangers find.** They then buy at the plan
    from item 3, not at yours — and that purchase lands, attributes and grants like

@@ -897,9 +897,14 @@ export const JOURNEY = [
     optional: false,
     recurring: false,
     module: null,
-    // `APP_URL` is always SET — it ships as a localhost address — so presence
-    // proves nothing here and `notValue` is what carries the question.
-    trace: { kind: "env", keys: ["APP_URL"], notValue: "localhost" },
+    // 🚨 NOT `APP_URL`: the docs and this skill say it STAYS local on the
+    // machine people build on (a non-local value switches the development
+    // login off), so a trace on it could never read done where it is asked —
+    // field report 2026-11, `journey` stuck at "go live" after go-live. What
+    // going live leaves in THIS .env is `ds24-sync --env prod`'s: the live
+    // address it was given and the prod IPN connection it registered there.
+    // `notValue` keeps a `localhost` APP_URL_PROD from counting.
+    trace: { kind: "env", keys: ["APP_URL_PROD", "DIGISTORE_IPN_DOMAIN_ID_PROD"], notValue: "localhost" },
     declined: null,
     alsoFrom: [],
     handsTo: "operate",
@@ -1437,7 +1442,7 @@ function stateOf(row, facts) {
  *     inherits every rung of `stateOf()` for free and cannot grow a second
  *     opinion about what "live" means.
  *   · **The evidence names the target and never a VALUE.** `go-live`'s proof is
- *     `APP_URL`, and the journey prints the KEYS of the `.env` and never their
+ *     `APP_URL_PROD`, and the journey prints the KEYS of the `.env` and never their
  *     contents (see the `env` case in `evidenceOf()`); a sentence quoting the
  *     domain would be that rule broken in the one place nobody would look for
  *     it. And it is never a bare "done": a row the user did not do themselves

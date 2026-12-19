@@ -543,3 +543,35 @@ export async function approvalReport(now = Date.now()) {
     return null;
   }
 }
+
+/**
+ * What to tell the operator when Digistore24 REFUSES an approval request.
+ *
+ * Field report 2026-11 (three products, two vendors): `updateProduct` answered
+ * HTTP 400 "falscher Parametertyp beim 2. Parameter data[approval_status]"
+ * although the request has the shape the API source declares
+ * (`approval_status` by siteowner). The wording points at a parameter; what
+ * stood in the way, both times, was the PRODUCT — and the Digistore24
+ * backoffice said so where the API did not:
+ *   - it wanted a test order for the product first;
+ *   - its quick-start checklist had to show every step done, and a payment
+ *     plan the sync had written only counted after it was opened and saved
+ *     once in the backoffice.
+ * Neither is something this command can do or check, so the answer names them,
+ * keeps Digistore24's own words beside them, and points at the one place the
+ * approval can always be asked for: the product in the backoffice.
+ */
+export function approvalRefusalHelp({ label, where, message }) {
+  return [
+    `✗ "${label}" at ${where}: Digistore24 refused the approval request.`,
+    `  What Digistore24 said: ${String(message ?? "").trim() || "(nothing)"}`,
+    "  What it usually means: the product is not ready for review yet — the wording",
+    "  about a parameter type is misleading. Check in the Digistore24 backoffice:",
+    "    1. a test order exists for THIS product — signed in at digistore24.com in the same",
+    "       browser, buy it once on its order form with the test payment;",
+    "    2. the product's quick-start checklist shows every step done — open each payment",
+    "       plan the sync wrote and save it once there if it does not count yet.",
+    "  What next: run this command again, or request the approval in the backoffice",
+    "  on the product itself. Nothing was changed for this product.",
+  ].join("\n");
+}
