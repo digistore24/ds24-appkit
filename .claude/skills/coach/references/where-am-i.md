@@ -152,6 +152,7 @@ rather than guessing. **A recorded answer is an answer**: say so and move on.
   `[Setup: blocked — …]`, otherwise `node run.mjs doctor`. Blocked →
   **`setup-machine`**, before anything else. It is computed live rather than
   written down, which is why the journey's own row says "ask the greeting".
-- **Is there a host at all?** `node run.mjs doctor --deploy` — is a hosting CLI
-  installed and logged in? Nothing there and the app is meant to go online →
-  **`setup-hosting`**.
+- **Is there a host at all?** `APP_URL_PROD` in `.env` answers whether the app
+  was ever put online from here; `node run.mjs doctor --deploy` whether it could
+  be (sender domain, no Vercel/Netlify). Nothing there and the app is meant to go
+  online → **`setup-hosting`**, and the whole list is `docs/deploy-runbook.md`.

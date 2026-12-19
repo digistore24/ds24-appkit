@@ -28,7 +28,7 @@ three reasons — the connection pool, a missing index, or a query inside a loop
 and all three are visible in a measurement and invisible in a code read.
 
 Written for **this** template: Next.js 16, postgres.js + Drizzle on Postgres, a
-single Node process on Railway/Render/Fly/DigitalOcean. It names the actual
+single Node process on Render or any other host. It names the actual
 files, so it can be specific where a generic guide can only be plausible.
 
 ## How to use this skill

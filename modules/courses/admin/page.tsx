@@ -180,6 +180,17 @@ export default async function CourseAdminPage({
   const problems = course ? courseProblems(course) : [];
   const files = contentFileIndex();
   const lessons = blocks.reduce((sum, block) => sum + block.units.length, 0);
+  // In DEV: how much of THIS course no content file names — it would not reach
+  // the live app. Field report 2026-11: a course built here, a live app with
+  // empty course pages. `courses-export` turns these rows into files.
+  const onlyHere =
+    appEnv(process.env.APP_ENV) === "development"
+      ? blocks.filter((block) => !files.blocks.has(block.slug)).length +
+        blocks.reduce(
+          (sum, block) => sum + block.units.filter((unit) => !files.units.has(unit.slug)).length,
+          0,
+        )
+      : 0;
 
   // ── What is in the four media slots ──────────────────────────────────────
   // ONE query for the whole page, and deliberately not `unitMedia()` per row:
@@ -300,6 +311,12 @@ export default async function CourseAdminPage({
         <Callout variant="warning" title={t("environmentTitle")}>
           {t("environmentBody", { environment: appEnv(process.env.APP_ENV) })}
         </Callout>
+
+        {onlyHere > 0 && (
+          <Callout variant="info" title={t("onlyHereTitle", { count: onlyHere })}>
+            {t.rich("onlyHereBody", { count: onlyHere, code: (chunks) => <code>{chunks}</code> })}
+          </Callout>
+        )}
 
         {files.unreadable.length > 0 && (
           // Not fatal, and deliberately not silent. The applier refuses the

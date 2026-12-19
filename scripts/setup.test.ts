@@ -29,7 +29,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { DEPLOY_HOSTS, FIXES, PLATFORMS, fixLine, render } from "./dev/doctor.mjs";
+import { FIXES, PLATFORMS, fixLine, render, serverlessHostCheck } from "./dev/doctor.mjs";
 import { DB_DRIVERS } from "./db/driver.mjs";
 import { PROFILE_FILE, readAgentProfile } from "./dev/agent-configs.mjs";
 import { notChecked } from "@/lib/test-not-checked";
@@ -142,13 +142,6 @@ describe("the hosting instructions read the commands too", () => {
     },
   );
 
-  it("has an install entry per system for every hosting CLI", () => {
-    for (const id of Object.keys(DEPLOY_HOSTS)) {
-      expect(Object.keys(FIXES[id as keyof typeof FIXES]).sort(), id).toEqual(
-        [...PLATFORMS].sort(),
-      );
-    }
-  });
 });
 
 // The list of environment variables in DEPLOY.md is what somebody types into a
@@ -162,10 +155,9 @@ describe("DEPLOY.md names variables that exist", () => {
   // Tokens that look like an environment variable: SHOUTING_WITH_UNDERSCORES.
   const mentioned = [...new Set(deploy.match(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g) ?? [])];
 
-  // Not variables of this app: the hosting tokens belong to the host's account
-  // and never enter the app's environment, and PRE_DEPLOY is a DigitalOcean job
-  // kind sitting in a YAML block.
-  const FOREIGN = ["RAILWAY_TOKEN", "FLY_API_TOKEN", "DIGITALOCEAN_ACCESS_TOKEN", "PRE_DEPLOY"];
+  // Not variables of this app. Empty since DEPLOY.md names Render alone; kept as
+  // the one place a foreign name would be excused, with its reason beside it.
+  const FOREIGN: string[] = [];
 
   it.each(mentioned.filter((name) => !FOREIGN.includes(name)))(
     "%s is declared in .env.example",
@@ -451,5 +443,17 @@ describe("doctor's closing line says what to do next", () => {
     const out = render(red, { running: { port: 3007 } });
     expect(out).not.toContain("Everything that is needed is there");
     expect(out).toContain("✗ 1 thing(s) missing");
+  });
+});
+
+describe("doctor --deploy: a Vercel or Netlify project", () => {
+  it("is said out loud, because the scheduled jobs never run there", () => {
+    const check = serverlessHostCheck("/app", (p) => ["/app/vercel.json", "/app/.netlify"].includes(String(p)));
+    expect(check).toMatchObject({ id: "serverless-host", ok: false, severity: "blocker" });
+    expect(check?.label).toContain("Vercel / Netlify");
+    expect(check?.detail).toMatch(/60 days/);
+  });
+  it("says nothing when the folder carries neither mark", () => {
+    expect(serverlessHostCheck("/app", () => false)).toBeNull();
   });
 });

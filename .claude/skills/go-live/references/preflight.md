@@ -19,7 +19,7 @@ nobody needed to discover from a customer.
 The plan that sounds thrifty — *"no domain for the test, the host's address will
 do"* — breaks on a chain of three rules that are each right. STAGING needs mail
 delivery (item 3). The sign-in mails' sender must live on the app's domain (item 4).
-And without a domain the app's only address is the host's own `…up.railway.app`,
+And without a domain the app's only address is the host's own `…onrender.com`,
 which nobody can send as. What is left is a public mailbox address as the sender plus
 `EMAIL_FROM_FOREIGN_DOMAIN`: Postmark refuses such an address at sign-up, Brevo warns
 against it, receiving servers file it as spam — and it is the phishing shape the
@@ -40,7 +40,7 @@ at all can sign in. `node run.mjs mail-setup` walks through it locally; the deta
 [`docs/auth-setup.md`](../../../../docs/auth-setup.md).
 
 🚨 **A transport the host blocks does NOT stop the start — it stops every sign-in.**
-Railway blocks outbound SMTP below Pro: the app boots, logs
+Several hosts block outbound SMTP on their cheaper plans: the app boots, logs
 `[mail] SMTP … is not reachable from this server`, and each sign-in times out.
 `mail-setup`'s test mail cannot see that, because it leaves from this machine. So on
 such a host the answer is Brevo (EU-hosted) or Postmark (US-hosted) — both HTTPS —
@@ -73,7 +73,7 @@ missing From (deliberate exception `EMAIL_FROM_FOREIGN_DOMAIN`, see
 `APP_URL` is what the app says it is, and it is where everything the app MAILS OUT
 points — the sign-in link above all. Without it Auth.js falls back to the request
 headers, and behind a hosting router those say what the container calls itself:
-measured on DigitalOcean App Platform, `https://localhost:8080`. So STAGING and PROD
+measured on a real deployment behind a platform router, `https://localhost:8080`. So STAGING and PROD
 do not start without it, and `AUTH_URL` is derived from it
 ([`lib/auth/auth-url.mjs`](../../../../lib/auth/auth-url.mjs)).
 

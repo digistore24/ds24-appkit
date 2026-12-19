@@ -10,7 +10,8 @@ below refer to that ladder.
 
 `db/index.ts` builds one pool per process, `DB_POOL_MAX`, default 10.
 
-- **One permanently running server** (all four hosts in `docs/DEPLOY.md`):
+- **One permanently running server** (every host in `docs/DEPLOY.md`, a server
+  of your own included):
   10–20 is right. **`DB_POOL_MAX=1` is a CRITICAL** — every request queues
   behind every other and the app is serialised.
 - **Several instances or serverless:** connections multiply (instances × pool)

@@ -38,6 +38,33 @@ shipped a tool — it has shipped a form. What the buyer paid for was the readin
 the judgement or the draft. [`docs/ai-providers.md`](../../../../docs/ai-providers.md)
 → *Working alongside your customer* is the reference for that half.
 
+## Already built — what step 1f names as ready to switch on
+
+**Six features exist complete in this template and are one command away**
+(`docs/modules.md`), and a customer who never hears of them asks for them to be
+built, or never asks. Launch feedback 2026-12: testers did not know what was
+already there. So the end picture carries ONE line for them, in the customer's
+words — the left column below, never the module id:
+
+> *Already built and switched on in minutes: a course area with lessons and
+> progress, exercises in the lessons. Also ready if you want it later: a
+> members' place for discussions.*
+
+| In the customer's words | Module | Fits — ✅ = name it as part of this version when 1b–1d or the brief asked for it |
+|---|---|---|
+| a course area — lessons in blocks, progress, unlocked by the purchase; self-study, week by week, or accompanied with hand-ins | `courses` (+ `api`, installed with it) | ✅ Content-Access with a course · ✅ Drip when the learner OPENS content on a timetable · Membership |
+| exercises and self-checks in the lessons, checked by the app | `activity` | ✅ Content-Access and Drip when 1d chose them |
+| an AI that works alongside the buyer on what they are doing | `companion` | ✅ Gated-Tool (it often IS the tool) · ✅ any row whose 1c chose it · Usage/Tokens |
+| a members' place — rooms, discussions under the pages, private messages | `community` (+ `api`) | ✅ Membership · Content-Access · Drip |
+| a phone app, or the buyer's own programs connecting | `api` | Gated-Tool · Usage/Tokens — only when the brief names it |
+| funnel and return figures beyond what the dashboard shows | `metrics` | none — not in a first version ([`docs/metrics.md`](../../../../docs/metrics.md) argues against it) |
+
+Two halves of the line: what IS in this version (the ✅ cells the answers
+picked), and at most three that fit the row and are not — "also ready later",
+so a yes moves one up without anything being built. Nothing installs before the
+yes; the stage that needs a module runs `node run.mjs module add <id>`, then
+`db-migrate`, and the module's skill takes over.
+
 ## The activation event — step 1f's one question
 
 **What has a customer done when you would bet they stay?** Read it off the row

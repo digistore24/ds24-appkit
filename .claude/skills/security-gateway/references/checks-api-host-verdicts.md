@@ -53,8 +53,8 @@ Then the questions that apply to all of them, and to every server action:
   `/dashboard` route with no session, and prints what each one is set to. The
   command is described in the skill's §7; do not restate its ratings here.
 - **HTTPS everywhere**, `APP_URL` on `https://` **and equal to the domain
-  customers actually use**, valid certificate. All four hosts in `docs/DEPLOY.md`
-  do the certificate for you; verify rather than assume. `AUTH_URL` is derived
+  customers actually use**, valid certificate. Render does the certificate for you, and so
+  does nearly every other host; verify rather than assume. `AUTH_URL` is derived
   from `APP_URL`, so one on the wrong domain is where every sign-in link points.
   🚨 **`AUTH_TRUST_HOST=true` is neither a finding nor a mitigation** — it says
   which `Host` values are accepted, never which origin the app hands out. If

@@ -317,7 +317,7 @@ function authOriginProblem(environment: AppEnv, env: EnvCheckInput): string | nu
       "MAILS OUT takes its origin from it — the sign-in link above all. " +
       "Without it Auth.js falls back to the request headers, and behind a " +
       "hosting router those say what the container calls itself " +
-      '("localhost:8080" on DigitalOcean App Platform), so sign-in mails go ' +
+      '(measured once: "localhost:8080"), so sign-in mails go ' +
       "out with a link nobody outside the container can open — while the app " +
       "itself looks perfectly healthy. Set APP_URL to the public domain, " +
       "https://, no trailing slash (docs/DEPLOY.md)."

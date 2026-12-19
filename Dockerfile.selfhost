@@ -1,0 +1,71 @@
+# Copyright (c) 2026 Digistore24 Inc, St. Petersburg, USA
+# SPDX-License-Identifier: MIT
+#
+# The image for any host that runs a container — a server of your own, or a
+# platform that builds from a Dockerfile. Render does NOT need it: it builds the
+# app itself from render.yaml (docs/DEPLOY.md). Untested by us on any host —
+# a building block; docs/deploy-runbook.md is the list of what a deploy owes.
+#
+#   docker build -f Dockerfile.selfhost -t my-app .
+#   docker run -p 3000:3000 --env-file .env.production my-app
+#
+# 🚨 Not called `Dockerfile`, deliberately: several platforms pick up a file of
+# exactly that name and build with it instead of their own builder — a host
+# would change how it builds the day this file arrived. Its ignore list is `Dockerfile.selfhost.dockerignore`
+# for the same reason (BuildKit reads `<file>.dockerignore` before `.dockerignore`).
+#
+# It is a plain `next start` image, not `output: "standalone"`: the standalone
+# server carries only the files the SERVER traced, and the migration and the
+# operator commands below need the production dependencies whole.
+#
+# Three things it does that a hand-written one tends to forget:
+#   · the schema is migrated BEFORE the server takes a request (docker-start.mjs)
+#     — a new version querying a column its migration has not created answers
+#     500 to everybody;
+#   · it keeps the production dependencies and the scripts, so `node run.mjs
+#     user-create …` and the other operator commands work inside the container
+#     (`docker exec -it <container> node run.mjs user-create --email … --role owner --apply`);
+#   · it runs as an unprivileged user.
+#
+# 🚨 Nobody loads this file in this app's checks, and that is known: a `docker
+# build` takes minutes and needs a Docker daemon, so no test runs it
+# (scripts/foreign-config.test.ts). It was built and run by hand on 2026-12-19
+# (docs/deploy-runbook.md) — after an edit here, build it once.
+#
+# Nothing secret is baked in: .env* is in Dockerfile.selfhost.dockerignore, and every value comes
+# from the host's environment at RUN time.
+
+# ── 1. dependencies ─────────────────────────────────────────────────────────
+FROM node:22-bookworm-slim AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+# ── 2. build ────────────────────────────────────────────────────────────────
+FROM node:22-bookworm-slim AS build
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+RUN npm run build && rm -rf node_modules .next/cache
+
+# ── 3. production dependencies only ─────────────────────────────────────────
+FROM node:22-bookworm-slim AS prod-deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund --ignore-scripts
+
+# ── 4. the image that runs ──────────────────────────────────────────────────
+FROM node:22-bookworm-slim AS run
+WORKDIR /app
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0
+COPY --from=build --chown=node:node /app ./
+COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
+USER node
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+CMD ["node", "scripts/docker-start.mjs"]

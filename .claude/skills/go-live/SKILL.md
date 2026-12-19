@@ -30,7 +30,7 @@ costs when skipped, and the one no boot guard can catch:
    can be. **Never plan a test go-live "without buying a domain".**
 3. **Mail delivery exists, over a path the host allows** — otherwise
    `node run.mjs mail-setup`. Brevo or Postmark work on every host; SMTP only where the
-   host lets it out, and Railway does not below Pro. Mandatory in STAGING/PROD, where
+   host lets it out, and several do not on their cheaper plans. Mandatory in STAGING/PROD, where
    the app aborts at startup without it. **The single most common reason a first
    deploy fails.**
 4. **The sender address is on the app's own domain** and verified at the provider
@@ -55,10 +55,12 @@ costs when skipped, and the one no boot guard can catch:
 
 ## 2. Hosting → **`setup-hosting`**
 
-Start that skill and let it finish. It picks the host with the user, says what it
-costs before anything is booked, installs the CLI, authenticates, creates the app, the
-managed Postgres and the media bucket, sets every environment variable, wires
-`npm run db:migrate` into the deploy and puts a domain on it.
+Start that skill and let it finish. It settles the host with the user (Render,
+unless they already have one), says what it costs before anything is booked,
+creates the app, the managed Postgres and the media bucket, sets every
+environment variable, wires `npm run db:migrate` into the deploy and puts a
+domain on it. The order of every task in this skill and that one, with the exit
+condition of each: [`docs/deploy-runbook.md`](../../../docs/deploy-runbook.md).
 
 Come back here when the app answers on its domain.
 
@@ -142,9 +144,10 @@ one, and only **after the app is deployed and answers**: registering the IPN nee
    app rejects every IPN signature** and a paid purchase unlocks nothing.
    `node run.mjs ds24-ipn-secrets --env prod` — read the target it names out to
    the user and get their yes that it IS the live app (the prod passphrase in
-   another service breaks that one), then `--apply`: it writes them on Railway or
-   Fly and waits until the live app accepts a signed connection test. Elsewhere
-   it names the lines to set by hand; then `--check`
+   another service breaks that one), then on Render `--host render --apply`, on
+   any host with a CLI `--apply --set-command "<cli> … {key}={value}"`, and with
+   only a dashboard `--to-file` — each waits until, or ends in `--check` proving,
+   the live app accepts a signed connection test
    ([`docs/DEPLOY.md`](../../../docs/DEPLOY.md) → *Connecting Digistore24*).
 
 ## 5. Smoke test (live)
@@ -171,7 +174,9 @@ filling — is [`references/smoke-live.md`](references/smoke-live.md).
 - **Production holds the app's own content and knowledge media**, if it ships any.
   `node run.mjs content-check --env prod` green is the exit condition — and then one
   real content page opened by hand, because an empty course page is a clean 200
-  ([`docs/content.md`](../../../docs/content.md)).
+  ([`docs/content.md`](../../../docs/content.md)). With the `courses` module,
+  `node run.mjs courses-export` first: a course built only in the local database
+  is what made a live app's course pages empty (field report 2026-11).
 - **A purchase works end to end** — "test connection" in Digistore24 (IPN
   `connection_test` → 200), then a real/test purchase: the order shows up and access
   is unlocked. Custom domain + HTTPS active.

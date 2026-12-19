@@ -174,7 +174,12 @@ Lesson media that do not exist yet: the skill `content-production`.
 
 ## 5. Get it into the environment — the step that gets skipped
 
-**First, look at what is there.** Against an environment that already holds a
+**Was anything built in the local database instead of the files?** Run
+`node run.mjs courses-export` first — it lists what exists only here, and
+`--apply` turns it into content files ([`docs/courses.md`](../../../docs/courses.md)
+→ *Where the rows come from*). Rows do not travel; files do.
+
+**Then look at what is there.** Against an environment that already holds a
 course, run this before anything writes:
 
 ```bash

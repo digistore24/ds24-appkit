@@ -433,7 +433,7 @@ before a deploy ever runs into it.
 
 **If there is no domain of the app's own yet, this is the moment it is
 missing** — typically a STAGING deploy on the host's own address
-(`…up.railway.app`). Nobody can send as that address, and a public mailbox
+(`…onrender.com`). Nobody can send as that address, and a public mailbox
 address plus the override is the phishing shape this rule exists for. Buy the
 domain, put STAGING on a subdomain of it (`test.your-domain.de`), and the rule
 matches without any exception ([`docs/environments.md`](environments.md)).
@@ -453,8 +453,7 @@ from this server — the host probably blocks outbound SMTP …` — at boot as
 `[mail] SMTP <host>:<port> is not reachable …`.
 
 The cause is almost never the credentials: **the host does not let outbound
-SMTP out.** Railway blocks it on Free, Trial and Hobby; other hosts do the same
-on some plans. `node run.mjs mail-setup`'s test mail arrived because it left
+SMTP out.** Several hosts block it on their cheaper plans. `node run.mjs mail-setup`'s test mail arrived because it left
 from your own machine, whose network allows port 587 — it proved the password,
 not the path.
 
@@ -483,7 +482,7 @@ location: /login?callbackUrl=https%3A%2F%2Flocalhost%3A8080%2Fdashboard
 The cause is one line of the hosting setup meeting one line of Auth.js.
 `AUTH_TRUST_HOST=true` lets Auth.js work out its own address from the request
 headers, which is right for accepting a dynamic Host and wrong for building a
-link. Behind DigitalOcean App Platform's router the container sees itself as
+link. Behind a hosting platform's router the container saw itself as
 `localhost:8080` and no `x-forwarded-host` with the public domain arrives — so
 that is what went into the mail. Every gate stays green: it is a correct 307 to
 a correct path on the wrong origin.

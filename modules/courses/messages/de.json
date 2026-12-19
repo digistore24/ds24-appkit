@@ -82,6 +82,8 @@
     "description": "{blocks, plural, =0 {Noch kein Block} one {Ein Block} other {# Blöcke}}, {lessons, plural, =0 {keine Lektion} one {eine Lektion} other {# Lektionen}} — was diese Umgebung an Kurs hält.",
     "environmentTitle": "Was du hier anlegst, gibt es nur in dieser Kopie",
     "environmentBody": "Diese Seite zeigt, was in der Kopie „{environment}“ deiner App angelegt wurde. Jede Kopie (dein Rechner, die Live-App) hat ihre eigenen Einträge: Was hier steht, ist in der Live-App nicht da. Was überall sein soll, lässt du dein KI-Programm als Inhaltsdateien anlegen — die reisen mit deiner App mit.",
+    "onlyHereTitle": "{count, plural, one {# Eintrag dieses Kurses steht in keiner Inhaltsdatei} other {# Einträge dieses Kurses stehen in keiner Inhaltsdatei}}",
+    "onlyHereBody": "{count, plural, one {Er steht nur in dieser Datenbank und fehlt in der Live-App.} other {Sie stehen nur in dieser Datenbank und fehlen in der Live-App.}} Sag deinem KI-Programm: „Übernimm den Kurs mit <code>node run.mjs courses-export</code> in Inhaltsdateien.“ Danach reisen sie mit deiner App mit.",
     "brokenTitle": "Der Kurs ist eingeschaltet, aber die Einstellungen stimmen nicht",
     "brokenIntro": "Solange das so ist, antwortet der Kurs für deine Mitglieder mit „nicht gefunden“, und hier ist nichts zu sehen. Das steht in config/course.json:",
     "unreadableTitle": "Eine Inhaltsdatei lässt sich nicht lesen",

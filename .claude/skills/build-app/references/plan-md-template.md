@@ -43,6 +43,9 @@ check, not a promise you made._
   said in: "the vendor writes those themselves", "it costs money on every use
   and is not wanted yet">
 - **<the thing>** — <date>: <the reason>
+- **Ready for later, already built:** <the "also ready" half of the end
+  picture's line, in their words: "a members' place for discussions"> — one
+  sentence moves it up, nothing has to be built
 ```
 
 **The preamble's last sentence is load-bearing, and it is the one a

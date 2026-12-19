@@ -107,7 +107,7 @@ mail is a different question, and the answer is `APP_URL`: it is derived into
 you declared.
 
 Read as one thing, they produce the worst-shaped failure this template has had:
-on DigitalOcean App Platform the container sees itself as `localhost:8080`, no
+behind a hosting platform's router the container saw itself as `localhost:8080` (a real deployment), no
 `x-forwarded-host` with the public domain arrives, and the sign-in mails of a
 perfectly healthy app carry
 `https://localhost:8080/api/auth/callback/email?…` — every page 200, every
@@ -125,7 +125,7 @@ about this machine:
 
 - **Does the host let SMTP out?** Brevo and Postmark are HTTPS APIs and work on
   every host. SMTP is a raw connection to port 587 or 465, and several hosts
-  block that on their cheaper plans — **Railway on everything below Pro**. There
+  block that on their cheaper plans. There
   the app starts, and no sign-in mail ever arrives (*SMTP on a host*, below).
 - **Where does the provider sit?** Every sign-in mail hands the provider a
   customer's address and a sign-in link. Brevo is EU-hosted (Paris); Postmark is
@@ -191,7 +191,7 @@ others out, so that only happens by hand.
 
 🚨 **The test mail from your own machine proves the credentials, never the
 host.** A home connection lets port 587 out; a host may not. Measured
-2026-09-16 on Railway Hobby: the test mail from `mail-setup` arrived, the
+2026-09-16 on a host's entry plan: the test mail from `mail-setup` arrived, the
 deployed app timed out on every sign-in, and the browser said *"this page
 couldn't load"*.
 
@@ -272,7 +272,7 @@ Behind a local `APP_URL` (localhost, an IP) there is no public domain to
 compare against, and the check skips itself.
 
 **Which is why the app needs a domain of its own before the first STAGING
-deploy, not before the launch.** A host's own address (`…up.railway.app`) is a
+deploy, not before the launch.** A host's own address (`…onrender.com`) is a
 full public hostname, so the rule judges it — and nobody can send mail as it.
 Without a domain the only sender left is a public mailbox address plus the
 override below, which the mail services refuse or warn against and which is the

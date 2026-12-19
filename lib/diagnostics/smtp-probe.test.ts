@@ -247,7 +247,7 @@ describe("bootSmtpProbe", () => {
 describe("smtpUnreachableMessage", () => {
   it("names the server, the likely cause and both ways out", () => {
     const text = smtpUnreachableMessage({ host: "smtp-relay.brevo.com", port: 587 });
-    for (const part of ["smtp-relay.brevo.com:587", "blocks outbound SMTP", "Railway", "Brevo", "Postmark", "mail-setup"]) {
+    for (const part of ["smtp-relay.brevo.com:587", "blocks outbound SMTP", "cheaper plans", "Brevo", "Postmark", "mail-setup"]) {
       expect(text).toContain(part);
     }
   });

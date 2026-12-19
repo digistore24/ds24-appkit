@@ -77,7 +77,7 @@ The generated files (`db/schema-modules.ts`, `lib/modules/messages.ts`,
 `lib/modules/account-notes-registry.ts`, `lib/modules/cron-registry.ts`,
 `lib/modules/cron-ids.mjs`) — **fourteen** of them — are
 **checked in, not built** — the deploy contract
-is `npm ci && npm run build` on four hosts, and nothing in it runs a generator.
+is `npm ci && npm run build` on every host, and nothing in it runs a generator.
 `node run.mjs module sync` rewrites them; a test compares them against the
 manifests byte for byte, so one that stopped matching fails the build rather
 than shipping.

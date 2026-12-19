@@ -158,7 +158,7 @@ console.log("there, mail delivery is mandatory.\n");
 console.log("  1) Brevo     — a service with an HTTPS API, EU-hosted (Paris); works on every host");
 console.log("  2) Postmark  — a service with an HTTPS API, US-hosted; works on every host");
 console.log("  3) SMTP      — your own mail server or your provider's mailbox; only where");
-console.log("                 your host lets outbound SMTP out (Railway does not below Pro)\n");
+console.log("                 your host lets outbound SMTP out (several block it on cheaper plans)\n");
 console.log("The sender has to be an address on the app's own domain. A public mailbox address");
 console.log("(gmail, gmx, web.de …) is refused by the services and lands in spam where it is not.\n");
 
@@ -245,8 +245,8 @@ if (transport === "smtp") {
       ? "\n⚠ That was the path from THIS machine. Whether your host lets outbound SMTP"
       : "\n⚠ A test mail from here would only prove the path from THIS machine. Whether your host lets outbound SMTP",
   );
-  console.log("  out is not proven by it — several block ports 587 and 465 (Railway does below");
-  console.log("  its Pro plan), and there the app starts and no sign-in mail ever arrives.");
+  console.log("  out is not proven by it — several block ports 587 and 465 on their cheaper");
+  console.log("  plans, and there the app starts and no sign-in mail ever arrives.");
   console.log("  After the deploy, ask the server itself:");
   console.log("      node run.mjs health --url https://your-app");
   console.log("  If its mail line says the server is unreachable, run mail-setup again and pick 1 or 2.");

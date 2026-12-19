@@ -84,39 +84,6 @@ export const FIXES = TABLE.fixes;
 /** The better macOS command where Homebrew is already there. Not a platform. */
 const BREW_FIXES = TABLE.brew;
 
-// The hosts this template is documented for (docs/DEPLOY.md), and how you ask
-// their CLI two questions: is it there, and does it know who I am.
-//
-// Render is deliberately in the list with no CLI at all. Its deploy runs from
-// the connected GitHub repo and its settings live in the dashboard, so there is
-// nothing to install and nothing to log into — and saying that here is worth
-// more than leaving whoever picked Render wondering what they failed to find.
-export const DEPLOY_HOSTS = {
-  railway: {
-    host: "Railway",
-    command: "railway",
-    version: ["--version"],
-    // `railway whoami` answers from the stored token; it does not need a linked
-    // project, so it is the honest test of "am I authenticated".
-    auth: ["whoami"],
-    login: { command: "railway login", note: "opens the browser; RAILWAY_TOKEN instead, on a machine without one" },
-  },
-  flyctl: {
-    host: "Fly.io",
-    command: "flyctl",
-    version: ["version"],
-    auth: ["auth", "whoami"],
-    login: { command: "flyctl auth login", note: "opens the browser; FLY_API_TOKEN instead, on a machine without one" },
-  },
-  doctl: {
-    host: "DigitalOcean",
-    command: "doctl",
-    version: ["version"],
-    auth: ["account", "get"],
-    login: { command: "doctl auth init", note: "asks for a Personal Access Token from the DigitalOcean API page" },
-  },
-};
-
 /** Which package manager this Linux has — so the fix can be a command, not a link. */
 const LINUX_PACKAGES = [
   { manager: "apt-get", install: (pkgs) => `sudo apt-get install -y ${pkgs.apt}` },
@@ -481,49 +448,69 @@ export async function inspect({ quick = false } = {}) {
  * is having a bad morning must not hang the setup — an unanswered question is
  * reported as unanswered.
  */
-export async function deployChecks(only = null) {
-  const wanted = only ? [only] : Object.keys(DEPLOY_HOSTS);
-  // The sender-domain rule first — it is the one check here about the APP, not
-  // about a CLI, and the one whose failure is invisible until the deployed app
-  // refuses to start (or worse, sends phishing-shaped mail until Safe Browsing
-  // notices). Saying it now means it gets fixed on this machine, before the
-  // host ever boots the app.
+export async function deployChecks() {
+  // The sender-domain rule first — the one whose failure is invisible until the
+  // deployed app refuses to start (or worse, sends phishing-shaped mail until
+  // Safe Browsing notices). Saying it now means it gets fixed on this machine,
+  // before the host ever boots the app.
   const checks = [mailSenderCheck()];
-
-  for (const id of wanted) {
-    const cli = DEPLOY_HOSTS[id];
-    if (!cli) continue;
-    const label = `${cli.host} CLI (${cli.command})`;
-
-    if (!(await hasCommand(cli.command, cli.version))) {
-      checks.push({
-        id,
-        label,
-        ok: false,
-        severity: "optional",
-        detail: "not installed",
-        fix: await withPlatformFix(id),
-      });
-      continue;
-    }
-
-    const auth = await capture(cli.command, cli.auth, { timeout: 20000 });
-    checks.push({
-      id,
-      label,
-      ok: auth.code === 0,
-      okDetail: "logged in",
-      severity: "optional",
-      detail: "installed, but not logged in",
-      // The fix here is NOT the install command: it is there. Handing somebody
-      // an install command for a login they have not done yet is the kind of
-      // advice that gets followed and then does nothing. The login is the same
-      // on all three systems, which is why it is one entry and not a table.
-      fix: everywhere(cli.login),
-    });
-  }
-
+  const serverless = serverlessHostCheck();
+  if (serverless) checks.push(serverless);
+  checks.push(renderKeyCheck());
   return checks;
+}
+
+/**
+ * Whether `ds24-ipn-secrets --host render` can write to Render from here: it
+ * talks to Render's API with RENDER_API_KEY from the local .env. Optional — on
+ * any other host the same command takes `--set-command` or `--env-file`
+ * (docs/deploy-runbook.md).
+ */
+function renderKeyCheck() {
+  const ok = Boolean(readEnvValue(".env", "RENDER_API_KEY"));
+  return {
+    id: "render-api-key",
+    label: "Render API key (RENDER_API_KEY in .env)",
+    ok,
+    okDetail: "ds24-ipn-secrets --host render can set the Digistore24 values itself",
+    severity: "optional",
+    detail: "not set — only needed on Render, for ds24-ipn-secrets --host render",
+    fix: everywhere({
+      url: "https://dashboard.render.com/u/settings?add-api-key",
+      note: "create one there and put RENDER_API_KEY=… into .env yourself — never into the chat",
+    }),
+  };
+}
+
+/** The marks a Vercel or Netlify project leaves in the app's folder. */
+export const SERVERLESS_MARKS = {
+  Vercel: ["vercel.json", ".vercel"],
+  Netlify: ["netlify.toml", ".netlify"],
+};
+
+/**
+ * Vercel and Netlify run the app as functions that stop between requests, so
+ * the scheduler never runs there — and with it the deletion of the IPN log's
+ * buyer data after 60 days and the watchdog that reports missing payments
+ * (docs/DEPLOY.md → *Vercel and Netlify*). The pages answer, which is what makes
+ * it quiet. Only reported when the folder carries one of their marks; `null`
+ * otherwise, so a project that never touched them sees nothing.
+ */
+export function serverlessHostCheck(root = ".", exists = existsSync) {
+  const found = Object.entries(SERVERLESS_MARKS)
+    .map(([host, marks]) => ({ host, marks: marks.filter((mark) => exists(`${root}/${mark}`)) }))
+    .filter((entry) => entry.marks.length > 0);
+  if (found.length === 0) return null;
+  return {
+    id: "serverless-host",
+    label: `${found.map((entry) => entry.host).join(" / ")} (${found.flatMap((entry) => entry.marks).join(", ")})`,
+    ok: false,
+    severity: "blocker",
+    detail:
+      "this app needs a process that keeps running: there, the scheduled jobs never run — the deletion of " +
+      "buyer data after 60 days included — and nothing says so",
+    fix: everywhere({ note: "pick one of the hosts in docs/DEPLOY.md (or a server of your own) — setup-hosting" }),
+  };
 }
 
 /**
@@ -676,8 +663,7 @@ export async function doctor(args = []) {
   // normal state of every machine that has not deployed yet, so the exit code
   // stays 0 and nobody's `doctor` starts failing because of it.
   if (args.includes("--deploy")) {
-    const only = DEPLOY_HOSTS[args[args.indexOf("--deploy") + 1]] ? args[args.indexOf("--deploy") + 1] : null;
-    const checks = await deployChecks(only);
+    const checks = await deployChecks();
     if (args.includes("--json")) {
       console.log(JSON.stringify({ platform: process.platform, checks: checks.map((c) => ({ ...c, fix: fixFor(c) })) }, null, 2));
       return;
@@ -685,9 +671,7 @@ export async function doctor(args = []) {
     console.log(["Hosting from this machine:", ""].join("\n"));
     for (const check of checks) {
       const hint = [check.detail, fixLine(fixFor(check))].filter(Boolean).join(" — ");
-      // "logged in" belongs to the CLI checks; app-state checks (mail-from)
-      // carry their own okDetail or none. A failing blocker is ✗, a missing
-      // optional CLI stays ·.
+      // A failing blocker is ✗, a missing optional thing stays ·.
       const mark = check.severity === "blocker" ? "✗" : "·";
       console.log(
         check.ok
@@ -695,8 +679,7 @@ export async function doctor(args = []) {
           : `  ${mark} ${check.label} — ${hint}`,
       );
     }
-    console.log("\nRender needs no CLI — it deploys from the connected GitHub repo.");
-    console.log("What to book, and what each one costs: docs/DEPLOY.md");
+    console.log("\nEvery step of a deploy, on any host: docs/deploy-runbook.md");
     return;
   }
 

@@ -4,7 +4,7 @@
 // The generated registries still say what the manifests say.
 //
 // They are checked in rather than built, because the deploy contract is
-// `npm ci && npm run build` on four hosts and nothing in it runs a generator.
+// `npm ci && npm run build` on every host and nothing in it runs a generator.
 // The cost of that choice is exactly one failure mode — a generated file that
 // stopped matching its source and nobody noticed — and this file is the price
 // paid for it. Same shape as `agents-md-check` and `knowledge-check` in the

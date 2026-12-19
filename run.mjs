@@ -523,7 +523,7 @@ const TASKS = {
   },
   "ds24-ipn-secrets": {
     group: "Digistore24",
-    help: "After ds24-sync --env prod: put the IPN secrets at the host (Railway, Fly) and prove the live app accepts them (--env prod --apply | --check)",
+    help: "After ds24-sync --env prod: put the IPN secrets at the host (--host render | --set-command \"… {key}={value}\" | --to-file) and prove the live app accepts them (--apply | --check)",
     needs: ["env", "node_modules"],
     run: (args) => script("scripts/ds24/ipn-secrets.mjs", args),
   },

@@ -57,8 +57,9 @@ give it to the user, ask them to open it, and say that nothing continues until
 they have. The script now says so itself rather than claiming a window appeared.
 
 The same applies to the hosting logins in `setup-hosting` — and there is a way
-round those: see [`DEPLOY.md`](DEPLOY.md) for `RAILWAY_TOKEN`, `FLY_API_TOKEN`
-and DigitalOcean's access token, which need no browser at all.
+round those: Render needs no login on this machine at all (its Blueprint is set
+up in the user's browser, and `RENDER_API_KEY` goes into `.env` by their hand),
+and other hosts offer an API token for exactly this case — `setup-hosting` step 5.
 
 If the API key cannot be fetched that way either, there is a path that needs
 neither browser nor terminal — the user creates the key themselves and it is

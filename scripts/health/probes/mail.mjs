@@ -33,7 +33,7 @@ const FINDINGS = {
       "nobody can sign in: the sign-in page loads, the button says a mail is on its way, and " +
       "none arrives. A test mail from your own computer proves nothing here — its network is " +
       "not the host's.",
-    fix: `Several hosts block outbound SMTP on their cheaper plans (Railway does below Pro). ${SWITCH}`,
+    fix: `Several hosts block outbound SMTP on their cheaper plans. ${SWITCH}`,
   },
   unreachable: {
     title: "The app cannot reach its SMTP server",

@@ -206,7 +206,7 @@ describe("mail — the question a test mail from a laptop cannot answer", () => 
     expect(found.evidence).toContain("smtp.strato.de:587");
     expect(found.evidence).toContain("at boot");
     expect(found.why).toMatch(/nobody can sign in/);
-    for (const part of ["mail-setup", "Brevo", "Postmark", "Railway"]) expect(found.fix).toContain(part);
+    for (const part of ["mail-setup", "Brevo", "Postmark", "cheaper plans"]) expect(found.fix).toContain(part);
   });
 
   it("tells a refused port apart — that is usually the port, not the host", async () => {

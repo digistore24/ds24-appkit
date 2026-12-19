@@ -160,7 +160,7 @@ the address and the tools, the same `false` is worth asking about.
 The container rung is the one exception, and it is worth knowing so its `✓` is
 not read as "Docker was here": it looks in the tree **before** it asks for Docker,
 and asks only when the tree holds something its scanner reads — a `Dockerfile`
-(the one `fly launch` writes), Terraform, a Helm chart, a Kubernetes or
+(one a host's tooling writes; `Dockerfile.selfhost` is named so on purpose), Terraform, a Helm chart, a Kubernetes or
 CloudFormation manifest. A fresh app holds none of those. Its `docker-compose.yml`
 is the development database and no scanner target (measured: Trivy reads no
 Compose file), so on a fresh app the rung is a `✓` whose evidence line says

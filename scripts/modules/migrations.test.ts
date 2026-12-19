@@ -69,7 +69,7 @@ describe("the migrator runs core first, then one chain per module", () => {
 
   it("keeps the deploy contract untouched", () => {
     // `npm run db:migrate` as a pre-deploy hook is "the whole contract" on all
-    // four hosts. Modules must not add a step to it.
+    // every host. Modules must not add a step to it.
     const pkg = JSON.parse(read("package.json"));
     expect(pkg.scripts["db:migrate"]).toBe("node scripts/db/migrate.mjs");
   });

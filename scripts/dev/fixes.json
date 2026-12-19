@@ -110,41 +110,6 @@
       "win32": {
         "note": "open Git Bash (it comes with Git for Windows) or a WSL2 shell, and run the commands there"
       }
-    },
-
-    "railway": {
-      "linux": { "command": "npm install -g @railway/cli" },
-      "darwin": { "command": "npm install -g @railway/cli" },
-      "win32": { "command": "npm install -g @railway/cli" }
-    },
-    "flyctl": {
-      "linux": {
-        "url": "https://fly.io/docs/flyctl/install/",
-        "note": "the page names the command for your distribution"
-      },
-      "darwin": {
-        "url": "https://fly.io/docs/flyctl/install/",
-        "note": "the install script from that page"
-      },
-      "win32": {
-        "url": "https://fly.io/docs/flyctl/install/",
-        "note": "the PowerShell one-liner from that page"
-      }
-    },
-    "doctl": {
-      "linux": {
-        "command": "sudo snap install doctl",
-        "admin": true,
-        "note": "without snap: https://docs.digitalocean.com/reference/doctl/how-to/install/"
-      },
-      "darwin": {
-        "url": "https://docs.digitalocean.com/reference/doctl/how-to/install/",
-        "note": "download the archive and put doctl on the PATH"
-      },
-      "win32": {
-        "url": "https://docs.digitalocean.com/reference/doctl/how-to/install/",
-        "note": "download the archive and put doctl.exe on the PATH"
-      }
     }
   },
 
@@ -155,9 +120,6 @@
       "gui": true,
       "note": "start Docker Desktop once afterwards"
     },
-    "cloudflared": { "command": "brew install cloudflared" },
-    "railway": { "command": "brew install railway" },
-    "flyctl": { "command": "brew install flyctl" },
-    "doctl": { "command": "brew install doctl" }
+    "cloudflared": { "command": "brew install cloudflared" }
   }
 }

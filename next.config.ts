@@ -268,8 +268,8 @@ const nextConfig: NextConfig = {
     agentUpgrade: false,
   },
 
-  // Runs directly with `npm run start` (next start) on all four hosts in
-  // docs/DEPLOY.md — Railway, Render, Fly.io and DigitalOcean.
+  // Runs directly with `npm run start` (next start) on Render and on any other
+  // host docs/deploy-runbook.md describes.
   // For minimal Docker images, optionally set `output: "standalone"` and then
   // mit `node .next/standalone/server.js` starten.
 

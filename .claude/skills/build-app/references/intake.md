@@ -102,6 +102,9 @@ in front of the user in plain words and **wait for a yes**:
 - what a buyer **does** there, in the order they would do it
 - what they **pay** and what they get for it
 - what is deliberately **not** in it yet
+- **what is already built and only switched on** — one line, in their words,
+  from [`archetypes.md`](archetypes.md) → *Already built*: what this version
+  uses, and what else fits and is ready for later
 - **the moment the app will count as "it delivered"** — one sentence with its
   reason, worded per archetype in [`archetypes.md`](archetypes.md) → *The
   activation event*. It is a LINE of this picture, not a paragraph beside it:

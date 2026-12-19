@@ -79,6 +79,10 @@
     "courses-diff": {
       "script": "courses-diff.mjs",
       "help": "What publishing this repo's course into an environment would create and change, and what is only there \u2014 reads, never writes"
+    },
+    "courses-export": {
+      "script": "courses-export.mjs",
+      "help": "Write the course that exists only in this (local) database as content files, so content-publish can carry it (dry run; --apply writes)"
     }
   },
   "smoke": "smoke.mjs",

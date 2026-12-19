@@ -1,0 +1,88 @@
+# Copyright (c) 2026 Digistore24 Inc, St. Petersburg, USA
+# SPDX-License-Identifier: MIT
+#
+# A Render Blueprint: the app and its Postgres in ONE step, in Frankfurt.
+# Render reads it only when YOU ask it to — Dashboard → New → Blueprint →
+# connect this repository. Nothing happens to an app on another host.
+#
+# 🚨 Nobody loads this file in this app's checks, and that is known: only Render
+# reads it, and that needs an account. Written 2026-12-19 from
+# https://render.com/docs/blueprint-spec — not yet run against Render itself.
+#
+# What it does for you that the click path in docs/DEPLOY.md → Render — the steps leaves
+# to you:
+#   · the database is created and wired in (`fromDatabase`, the INTERNAL URL);
+#   · the migration runs before a new version takes traffic (`preDeployCommand`
+#     — paid instance types only, which is why both plans below are paid);
+#   · AUTH_SECRET, CRON_SECRET and DIAGNOSTICS_SECRET are generated.
+# Everything marked `sync: false` Render asks you for once, when the Blueprint is
+# first created — the values are in your local .env (the DIGISTORE_* ones as
+# the …_PROD reference copies) and in docs/DEPLOY.md → What has to be in the
+# environment.
+#
+# Plans and prices change: look them up before you click Deploy, never trust a
+# number from memory. `free` is deliberately not used — a free web service
+# sleeps (the scheduled jobs with it) and a free database is deleted after a
+# month (docs/DEPLOY.md → The free tiers).
+
+services:
+  - type: web
+    runtime: node
+    name: my-app
+    plan: 0.5c-512mb
+    region: frankfurt
+    buildCommand: npm ci && npm run build
+    preDeployCommand: npm run db:migrate
+    startCommand: npm run start
+    healthCheckPath: /api/healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: my-app-db
+          property: connectionString
+      - key: APP_ENV
+        value: production
+      - key: AUTH_TRUST_HOST
+        value: "true"
+      # Render puts Cloudflare in front; its header carries the client and
+      # cannot be forged through their edge (docs/DEPLOY.md → Who the caller is).
+      - key: TRUSTED_CLIENT_IP_HEADER
+        value: true-client-ip
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
+      - key: DIAGNOSTICS_SECRET
+        generateValue: true
+      # Your domain, https://…, no trailing slash — the sign-in links point here.
+      - key: APP_URL
+        sync: false
+      # Mail: Brevo shown. Postmark or SMTP instead → replace these two
+      # (docs/DEPLOY.md → What has to be in the environment).
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER
+        sync: false
+      - key: MEDIA_DRIVER
+        value: s3
+      - key: MEDIA_S3_ENDPOINT
+        sync: false
+      - key: MEDIA_S3_REGION
+        sync: false
+      - key: MEDIA_S3_BUCKET
+        sync: false
+      - key: MEDIA_S3_ACCESS_KEY_ID
+        sync: false
+      - key: MEDIA_S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: DIGISTORE_API_KEY
+        sync: false
+      - key: DIGISTORE_IPN_PASSPHRASE
+        sync: false
+      - key: DIGISTORE_IPN_DOMAIN_ID
+        sync: false
+
+databases:
+  - name: my-app-db
+    plan: 0.1c-256mb
+    region: frankfurt

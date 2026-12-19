@@ -393,7 +393,7 @@ if (env !== machineEnv && (env === "prod" || env === "staging")) {
       `    DIGISTORE_IPN_PASSPHRASE = <value of ${passphraseKey} in ${ENV_FILE}>\n` +
       `    DIGISTORE_IPN_DOMAIN_ID  = <value of ${domainIdKey} in ${ENV_FILE}>\n` +
       `  Until then the ${env} app rejects every IPN signature ("paid, but nothing happened").\n` +
-      `  On Railway or Fly one command does both and checks it worked:\n` +
-      `    node run.mjs ds24-ipn-secrets --env ${env}            (shows where — then --apply)`,
+      `  One command does both and checks it worked — on Render, or any host with a CLI or a dashboard:\n` +
+      `    node run.mjs ds24-ipn-secrets --env ${env}            (shows the ways — then --apply)`,
   );
 }

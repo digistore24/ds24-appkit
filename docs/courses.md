@@ -317,6 +317,17 @@ Two questions come before the first table below, and each has its own page:
    --env prod` is then what proves it arrived: every owner answers for its own
    rows ([`content.md`](content.md)).
 
+**Built into the local database anyway?** It happens — through the admin page,
+or rows an agent wrote — and the app then goes live with empty course pages
+(field report 2026-11). `node run.mjs courses-export` is the way back: it lists
+every course, block and lesson that no content file names, and with `--apply`
+writes them as `content/course/<slug>/` files, copies their uploaded files to
+`.data/content-media/` (recorded in the manifest, sold under the course's own
+Product Keys) and hands the rows to the files (`origin = 'content'`). DEV only,
+local database only. Then `content-apply` here, commit, `content-publish --env
+prod --apply`. The admin page says in DEV how many entries of a course are
+only in the database.
+
 Media are referenced **by path, never by row id** — `videoMediaId` is wired
 per environment (an applier's `mediaIdFor("topic/file.mp4")`, or a lookup on
 `media.storageKey` for constants), because a media row's id exists once, in

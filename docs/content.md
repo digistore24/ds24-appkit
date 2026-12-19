@@ -501,13 +501,12 @@ Five properties, four of them inherited from the command above:
   transaction exists to prevent). A stopped run **names the appliers it never
   reached**; a retry is safe because every applier upserts.
   ⚠️ **That 25 is a bound, not a measurement**, and it is worth knowing which:
-  nobody has yet timed how long Railway, Render, Fly or DigitalOcean actually
-  let one request run. What they *document* (read 2026-08-12) is a third thing
-  again — Railway closes a request after 5 min without data, Render allows
-  100 min, **Fly and DigitalOcean document no value at all** for it; the only
-  number under a minute anywhere is DigitalOcean's 30 s, and it stands in a
-  **PHP** support article about `max_execution_time`. So nothing documented is
-  below 25 s, and none of it has been measured against this app. The sources
+  nobody has yet timed how long a host lets one request run. What hosts
+  *document* (read 2026-08-12) is a third thing again — Render allows 100 min,
+  others document minutes or no value at all, and the only number under a
+  minute found anywhere stood in a **PHP** support article about
+  `max_execution_time`. So nothing documented is below 25 s, and none of it has
+  been measured against this app. The sources
   and the dates are on `PUBLISH_BUDGET_MS` in `lib/content/publish.ts`.
 - **One append-only audit row**, and a *partial* publish says so in it rather
   than reporting the number it managed as a success.

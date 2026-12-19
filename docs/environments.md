@@ -18,7 +18,7 @@ its place when real people test on a public domain before the launch.
 included.** Not for the address: for the sign-in mails' sender, which has to
 live on the app's domain or STAGING refuses to start
 ([`docs/auth-setup.md`](auth-setup.md) → the sender rule). A host's own address
-(`…up.railway.app`) is a public hostname the rule judges, and nobody can send
+(`…onrender.com`) is a public hostname the rule judges, and nobody can send
 mail as it; a public mailbox address as the sender is refused by the mail
 services and filed as spam. So STAGING runs on a subdomain of the real domain —
 `test.your-domain.de` — and the domain is bought before the first STAGING

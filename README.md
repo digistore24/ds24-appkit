@@ -151,7 +151,7 @@ before anything is booked — but it helps to know the list in advance:
 | | When | What it costs you |
 |---|---|---|
 | **a Digistore24 vendor account** | as soon as the app should sell — step 2.2 | a fee per sale (the current rate is on their site); nothing up front |
-| **a host** (Railway, Render, Fly.io or DigitalOcean) plus its database | at go-live — step 3.1 | a monthly price; the skill looks it up and says it |
+| **a host** (Render recommended; any host that keeps a Node process running) plus its database | at go-live — step 3.1 | a monthly price; the skill looks it up and says it |
 | **a domain** of your own | before the first deploy, even a test one — the sign-in mails need a sender on it | a yearly price at a registrar; small, and the one no plan of any host removes |
 | **mail delivery** (Brevo, Postmark or SMTP) | before the first deploy, chosen after the host — some hosts block SMTP | the provider's price for your volume; the skill looks it up |
 | **an AI company's key** (OpenAI, Anthropic, Gemini, Mistral or OpenRouter) | only if your app uses AI — step 2.3h | per use; `node run.mjs ai-check` shows what one call costs |
@@ -243,20 +243,21 @@ network: `node run.mjs start --lan` — on a network you trust.
 
 ## Deployment
 
-`npm run build` and `npm run start` — that is the whole contract, and it is what
-**Railway, Render, Fly.io and DigitalOcean** all want, each with a managed
-Postgres next to it. It costs money — a small server plus a small database, per
-month, at every one of them. The free tiers are not suitable for a product that
+`npm run build` and `npm run start` — that is the whole contract, with a managed
+Postgres next to it. The recommended host is **Render**: `render.yaml` creates
+app and database in one step, and a paid Render database is backed up without
+anybody having to remember it. Any other host that keeps a Node process running
+works too. It costs money — a small server plus a small database, per month. The free tiers are not suitable for a product that
 takes money (a sleeping app server, an expiring database — both explained in the
 doc), and what the paid ones cost today is something Claude looks up with you
 before you book anything.
 
 **You do not have to do this by hand.** Ask your agent for the skill
-**`setup-hosting`**: it picks the host with you, says what it costs before you
-book anything, installs the host's CLI, gets itself authenticated, creates app
+**`setup-hosting`**: it says what it costs before you book anything, creates app
 and database, sets every secret, wires the migration into the deploy and puts a
-domain on it. Step by step, and the reasoning behind each step:
-[`docs/DEPLOY.md`](docs/DEPLOY.md).
+domain on it. Every task of a deploy, in order, on any host:
+[`docs/deploy-runbook.md`](docs/deploy-runbook.md); the reasoning behind each
+step: [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 The IPN URL is registered at Digistore24 automatically by
 `node run.mjs ds24-sync` as soon as `APP_URL` is the live domain — always

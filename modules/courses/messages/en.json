@@ -82,6 +82,8 @@
     "description": "{blocks, plural, =0 {No block yet} one {One block} other {# blocks}}, {lessons, plural, =0 {no lesson} one {one lesson} other {# lessons}} — what this environment holds of the course.",
     "environmentTitle": "What you create here exists only in this copy",
     "environmentBody": "This page shows what was created in the “{environment}” copy of your app. Each copy (your computer, the live app) keeps its own entries: what is here is not in the live app. Anything that should be everywhere, have your AI program create as content files — those travel with your app.",
+    "onlyHereTitle": "{count, plural, one {# entry of this course is in no content file} other {# entries of this course are in no content file}}",
+    "onlyHereBody": "{count, plural, one {It exists only in this database and is missing from the live app.} other {They exist only in this database and are missing from the live app.}} Tell your AI program: “Move the course into content files with <code>node run.mjs courses-export</code>.” After that they travel with your app.",
     "brokenTitle": "The course is switched on, but its settings do not add up",
     "brokenIntro": "While that is so, the course answers \"not found\" for your members, and there is nothing to see here. This is what config/course.json says:",
     "unreadableTitle": "A content file cannot be read",

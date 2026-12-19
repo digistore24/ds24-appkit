@@ -82,6 +82,8 @@
     "description": "{blocks, plural, =0 {Encore aucun bloc} one {Un bloc} other {# blocs}}, {lessons, plural, =0 {aucune leçon} one {une leçon} other {# leçons}} — ce que cet environnement contient du cours.",
     "environmentTitle": "Ce que tu crées ici n'existe que dans cette copie",
     "environmentBody": "Cette page montre ce qui a été créé dans la copie « {environment} » de ton app. Chaque copie (ton ordinateur, l'app en ligne) a ses propres entrées : ce qui est ici n'est pas dans l'app en ligne. Ce qui doit être partout, demande à ton programme d'IA de le créer comme fichiers de contenu — ils voyagent avec ton app.",
+    "onlyHereTitle": "{count, plural, one {# entrée de ce cours n'est dans aucun fichier de contenu} other {# entrées de ce cours ne sont dans aucun fichier de contenu}}",
+    "onlyHereBody": "{count, plural, one {Elle n'existe que dans cette base de données et manque dans l'app en ligne.} other {Elles n'existent que dans cette base de données et manquent dans l'app en ligne.}} Dis à ton programme d'IA : « Transfère le cours dans des fichiers de contenu avec <code>node run.mjs courses-export</code>. » Ensuite, elles voyagent avec ton app.",
     "brokenTitle": "Le cours est activé, mais les réglages ne sont pas cohérents",
     "brokenIntro": "Tant que c'est le cas, le cours répond « introuvable » à tes membres et il n'y a rien à voir ici. Voici ce que dit config/course.json :",
     "unreadableTitle": "Un fichier de contenu ne peut pas être lu",

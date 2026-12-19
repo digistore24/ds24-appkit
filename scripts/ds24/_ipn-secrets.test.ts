@@ -1,8 +1,6 @@
 // Copyright (c) 2026 Digistore24 Inc, St. Petersburg, USA
 // SPDX-License-Identifier: MIT
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { classifyIpnRequest } from "@/lib/digistore/ipn-log";
@@ -10,10 +8,14 @@ import { verifyIpnSignature } from "@/lib/digistore/ipn";
 import {
   HOST_KEYS,
   connectionTest,
-  flyAppName,
-  hostCommand,
+  deployState,
+  envFileText,
   hostSecrets,
+  pickRenderService,
   probeVerdict,
+  renderCalls,
+  setCommandCalls,
+  splitTemplate,
 } from "./_ipn-secrets.mjs";
 
 const env = {
@@ -52,34 +54,85 @@ describe("hostSecrets — the reference copies, under the names the HOST uses", 
   });
 });
 
-describe("hostCommand — one call per host that can take it", () => {
+describe("--url names the live address on the command line", () => {
+  it("wins over APP_URL_PROD, and stands in for a missing one", () => {
+    expect(hostSecrets(env, "prod", { url: "https://other.example" }).appUrl).toBe("https://other.example");
+    const { missing } = hostSecrets({ ...env, APP_URL_PROD: "" }, "prod", { url: "https://x.example" });
+    expect(missing).toEqual([]);
+  });
+});
+
+describe("--set-command: any host with a CLI, one call per key, no shell", () => {
+  const values = { DIGISTORE_IPN_PASSPHRASE: "p a$s", DIGISTORE_IPN_DOMAIN_ID: "d" };
+
+  it("fills {key} and {value} per key, and a value with spaces stays ONE argument", () => {
+    expect(setCommandCalls("mycli env set {key}={value}", values)).toEqual([
+      { key: "DIGISTORE_IPN_PASSPHRASE", command: "mycli", args: ["env", "set", "DIGISTORE_IPN_PASSPHRASE=p a$s"] },
+      { key: "DIGISTORE_IPN_DOMAIN_ID", command: "mycli", args: ["env", "set", "DIGISTORE_IPN_DOMAIN_ID=d"] },
+    ]);
+    expect(setCommandCalls("mycli set --name {key} --value {value}", values)[0].args).toEqual([
+      "set", "--name", "DIGISTORE_IPN_PASSPHRASE", "--value", "p a$s",
+    ]);
+  });
+
+  it("groups quoted parts of the template", () => {
+    expect(splitTemplate(`cli "a b" 'c d' e`)).toEqual(["cli", "a b", "c d", "e"]);
+    expect(() => splitTemplate(`cli "open`)).toThrow(/unclosed/);
+  });
+
+  it("refuses a template that would set nothing, or all three under one name", () => {
+    expect(() => setCommandCalls("mycli env set X={value}", values)).toThrow(/\{key\} and \{value\}/);
+    expect(() => setCommandCalls("mycli env set {key}", values)).toThrow(/\{key\} and \{value\}/);
+    expect(() => setCommandCalls("{key}={value}", values)).toThrow(/start with the program/);
+  });
+});
+
+describe("--to-file: the three lines for a dashboard", () => {
+  it("is plain KEY=value, one per line", () => {
+    expect(envFileText({ A: "1", B: "2" })).toBe("A=1\nB=2\n");
+  });
+});
+
+describe("Render, over its API", () => {
   const values = { DIGISTORE_IPN_PASSPHRASE: "p", DIGISTORE_IPN_DOMAIN_ID: "d" };
 
-  it("Railway: variables --set, once per key", () => {
-    expect(hostCommand("railway", values)).toEqual({
-      command: "railway",
-      args: ["variables", "--set", "DIGISTORE_IPN_PASSPHRASE=p", "--set", "DIGISTORE_IPN_DOMAIN_ID=d"],
+  it("🚨 sets each key on its OWN path — the path without a key replaces every variable", () => {
+    const calls = renderCalls("srv-1", values);
+    const puts = calls.filter((c) => c.method === "PUT");
+    expect(puts.map((c) => c.path)).toEqual([
+      "/v1/services/srv-1/env-vars/DIGISTORE_IPN_PASSPHRASE",
+      "/v1/services/srv-1/env-vars/DIGISTORE_IPN_DOMAIN_ID",
+    ]);
+    for (const call of calls) expect(call.path).not.toMatch(/\/env-vars$/);
+    expect(puts[0].body).toEqual({ value: "p" });
+  });
+
+  it("ends with a deploy, because Render applies variables only on the next one", () => {
+    expect(renderCalls("srv-1", values).at(-1)).toEqual({
+      key: null,
+      method: "POST",
+      path: "/v1/services/srv-1/deploys",
+      body: {},
     });
   });
 
-  it("Fly: secrets set", () => {
-    expect(hostCommand("fly", values)).toEqual({
-      command: "flyctl",
-      args: ["secrets", "set", "DIGISTORE_IPN_PASSPHRASE=p", "DIGISTORE_IPN_DOMAIN_ID=d"],
-    });
+  it("picks a service by name or id, the only web service by default, and never guesses between several", () => {
+    const items = [
+      { cursor: "a", service: { id: "srv-1", name: "kraftwerk", type: "web_service" } },
+      { cursor: "b", service: { id: "srv-2", name: "kraftwerk-staging", type: "web_service" } },
+    ];
+    expect(pickRenderService(items, "kraftwerk").service?.id).toBe("srv-1");
+    expect(pickRenderService(items, "srv-2").service?.name).toBe("kraftwerk-staging");
+    expect(pickRenderService(items, null)).toEqual({ error: "several", names: ["kraftwerk", "kraftwerk-staging"] });
+    expect(pickRenderService(items.slice(0, 1), null).service?.id).toBe("srv-1");
+    expect(pickRenderService(items, "nope").error).toBe("notFound");
+    expect(pickRenderService([], null).error).toBe("none");
   });
 
-  it("🚨 neither skips the redeploy — the app reads secrets at start", () => {
-    for (const host of ["railway", "fly"]) {
-      const args = hostCommand(host, values)!.args.join(" ");
-      expect(args).not.toContain("--skip-deploys");
-      expect(args).not.toContain("--stage");
-    }
-  });
-
-  it("no guessing for a host without a known one-liner", () => {
-    expect(hostCommand("render", values)).toBeNull();
-    expect(hostCommand("digitalocean", values)).toBeNull();
+  it("reads a deploy's status as live, failed or still going", () => {
+    expect(deployState("live")).toBe("live");
+    for (const s of ["build_failed", "update_failed", "pre_deploy_failed", "canceled"]) expect(deployState(s)).toBe("failed");
+    for (const s of ["created", "queued", "build_in_progress", "pre_deploy_in_progress"]) expect(deployState(s)).toBe("pending");
   });
 });
 
@@ -118,26 +171,20 @@ describe("the command never prints a value", () => {
     for (const call of logs) expect(call, call).not.toMatch(/values\.|values\[/);
   });
 
-  it("writes through hostCommand only with --apply", () => {
-    expect(src).toMatch(/if \(!apply\) \{[\s\S]*?process\.exit\(0\);[\s\S]*?\}\s*\n\s*const result = await capture\(command\.command/);
+  it("writes to a host only with --apply — the CLI template and Render alike", () => {
+    const cli = src.indexOf("for (const call of calls)");
+    const api = src.indexOf("for (const call of renderCalls(");
+    expect(cli).toBeGreaterThan(0);
+    expect(api).toBeGreaterThan(0);
+    for (const at of [cli, api]) {
+      const before = src.slice(0, at);
+      expect(before.lastIndexOf("if (!apply) {")).toBeGreaterThan(before.lastIndexOf("// ──"));
+    }
   });
 
   it("knows the same three keys DEPLOY.md names, and only the IPN pair is per environment", () => {
     expect(HOST_KEYS).toEqual(["DIGISTORE_API_KEY", "DIGISTORE_IPN_PASSPHRASE", "DIGISTORE_IPN_DOMAIN_ID"]);
     const deploy = readFileSync(new URL("../../docs/DEPLOY.md", import.meta.url), "utf8");
     for (const key of HOST_KEYS) expect(deploy).toContain(key);
-  });
-});
-
-describe("flyAppName", () => {
-  it("reads app from fly.toml, or nothing", () => {
-    const dir = mkdtempSync(join(tmpdir(), "fly-"));
-    try {
-      expect(flyAppName(dir)).toBeNull();
-      writeFileSync(join(dir, "fly.toml"), 'app = "kraftwerk"\nprimary_region = "fra"\n');
-      expect(flyAppName(dir)).toBe("kraftwerk");
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 });

@@ -9,6 +9,10 @@ agent reads it for the same reason — when a word from this list is the right
 word, it puts the meaning from here into the same sentence, in your language,
 once, rather than sending you to this file.
 
+**Auf Deutsch:** [`glossary.de.md`](glossary.de.md) — the same entries,
+for a reader who would rather look a word up in German. This file is the one
+the agent works from; where the two differ, this one holds.
+
 Each entry answers three things where they matter: what it is, whether it
 touches only your computer or the outside world, and whether it can be undone.
 
@@ -73,8 +77,8 @@ touches only your computer or the outside world, and whether it can be undone.
   **Green tests mean the rules were counted, not that the app is right** —
   the proof you can judge is the page the agent asks you to open.
 - **Module** — a larger part an app has whole or not at all: a course, a
-  community, an interface for a phone app. `node run.mjs module list` says
-  which ones this app has.
+  community, an interface for a phone app. Modules are already built and are
+  only switched on. `node run.mjs module list` says which ones this app has.
 - **Design system** — the finished set of buttons, forms, colours and spacing
   every page is built from, so nothing has to be designed page by page.
 
@@ -99,7 +103,7 @@ touches only your computer or the outside world, and whether it can be undone.
 - **Deploy** — copying the current state of the project to the server so the
   live app changes. Nothing reaches your customers until a deploy.
 - **Host · hosting · server** — the company whose computer runs your live
-  app, for a monthly price (Railway, Render, Fly.io or DigitalOcean here).
+  app, for a monthly price (Render here, unless you already have one).
   The skill `setup-hosting` says the price before anything is booked.
 - **Domain** — the address people type, `yourapp.com`. Bought from a
   registrar, pointed at the host.
@@ -180,3 +184,4 @@ and waits for your yes:
 | what the checks found | `docs/reports/` |
 | which stage I am in | `node run.mjs journey` |
 | whether the app is running, and where | `node run.mjs status` |
+| roughly how long each stage takes | `README.md` → *How long it takes* |

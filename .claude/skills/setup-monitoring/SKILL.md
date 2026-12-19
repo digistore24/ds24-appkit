@@ -223,7 +223,7 @@ check as absent — follow [`docs/machine.md`](../../../docs/machine.md): hand o
 the link, say what they will see, and say that nothing continues until they
 confirm. Do not claim a window opened here. Where the provider has a key path
 needing no browser at all, name it and take it — the way `setup-hosting` names
-`RAILWAY_TOKEN` and `FLY_API_TOKEN`; `references/providers.md` says who has one.
+`RENDER_API_KEY`; `references/providers.md` says who has one.
 
 ### 2c. Where a value may live
 
@@ -231,7 +231,7 @@ needing no browser at all, name it and take it — the way `setup-hosting` names
 |---|---|---|
 | `.env` | the **value**, for DEV only — written with `setEnvValue()` (`scripts/lib/env-write.mjs`) | **no**, it is gitignored |
 | `.env.example` | the **name** only, commented out, with a line saying what it is | **yes** — so never a value |
-| the host's secret store | the **value** for STAGING and PROD — `railway variables --set …`, `fly secrets set …`, DigitalOcean's `type: SECRET` entry in the app spec, Render's *Environment* panel | no |
+| the host's secret store | the **value** for STAGING and PROD — on Render the service's *Environment* panel; elsewhere the host's own secret store | no |
 | the shell | the read/admin credential of 2a, for the length of this step | no |
 
 🚨 **Never edit `.env` by hand, and never with `sed`, `>>` or an editor.**

@@ -2,10 +2,12 @@
 
 # Deployment — putting the app on a server
 
-This is the reference. The guided way through it is the skill **`setup-hosting`**
-(`node run.mjs`-driven, it does the work and hands the user the two or three
-things only they can do). Read this when you want to know *why* a step is there,
-or when you are doing it by hand.
+This is the reference. **The list of every task a deploy owes, in order, on any
+host — with the command and the exit condition of each — is
+[`deploy-runbook.md`](deploy-runbook.md).** The guided way through it is the
+skills **`setup-hosting`** and **`go-live`** (`node run.mjs`-driven, they do the
+work and hand the user the few things only they can do). Read this file when you
+want to know *why* a step is there.
 
 ## What this app needs from a host
 
@@ -21,7 +23,7 @@ Five things, and they are what rules most hosts in or out:
    Not a nicety, for two reasons. Digistore24 refuses to store any other kind of
    URL, so without one there is no IPN and no purchase reaches the app. And the
    sign-in mails need a sender on the app's own domain (`docs/auth-setup.md` →
-   the sender rule): nobody can send as `…up.railway.app`, and no mail service
+   the sender rule): nobody can send as the host's own `…onrender.com`, and no mail service
    takes a public mailbox address as a sender. Without a domain there is no
    sign-in in STAGING either.
 4. **A way for the sign-in mail to leave the server.** An HTTPS mail API works
@@ -30,7 +32,9 @@ Five things, and they are what rules most hosts in or out:
 5. **Somewhere to put secrets** that is not the repository.
 
 Two things it does **not** need, and it is worth knowing before somebody sets
-out to build them: **no Docker** (the hosts below build it themselves) and **no
+out to build them: **no Docker** (the hosts below build it themselves — the
+`Dockerfile.selfhost` that ships is a building block for a host that runs containers,
+*The host*, below) and **no
 special production build**. `npm run build` and `npm run start` are the whole
 contract. `output: "standalone"` is available in `next.config.ts` and switched
 off deliberately — it only pays for itself when you build your own image.
@@ -51,24 +55,31 @@ its devDependencies — which every one of these hosts does. (It used to be
 `drizzle-kit migrate`, and that one is gone from the image by the time you need
 it.)
 
-## The four hosts
+## The host — Render, and what any other host owes
 
-All four deploy from a GitHub repository and all four give you a managed
-Postgres. All four also hand out an https address of their own
-(`…up.railway.app`, `…onrender.com`, `…fly.dev`, `…ondigitalocean.app`) — good
-for seeing that the deploy answers, and not an address the app can live on: the
-sign-in mails need a sender on the app's own domain, so `APP_URL` is a domain
-of the user's from the first STAGING deploy on. They differ in what the agent can
-do for the user and in what breaks quietly.
+**This guide names one host: [Render](https://render.com).** It is the one the
+template ships a configuration for (`render.yaml`), and the one whose database
+is backed up without anybody having to remember it: every paid Render Postgres
+can be restored to any moment of the last days (3 on a Hobby workspace, 7 on
+Pro — Render's own backup documentation; look it up again, it changes). The
+Blueprint creates the app and its database in one go, in Frankfurt, wires the
+connection string, runs the migration before every new version and generates
+the app's three secrets. What it cannot do is the part only the user can: the
+account, the domain, the mail service, and the clicks in the dashboard.
 
-| | **Railway** | **Render** | **Fly.io** | **DigitalOcean** |
-|---|---|---|---|---|
-| Setting it up | dashboard or CLI | dashboard | **CLI** (`fly launch`) | dashboard or CLI |
-| Agent can drive it end-to-end | mostly | partly | **yes** | mostly |
-| Migration before the new version starts | pre-deploy command | pre-deploy command *(paid plans)* | `release_command` | `PRE_DEPLOY` job |
-| Where the money goes | app + usage-billed database | app + database, both per plan | app is cheap, **the database is not** | app + database, both per plan |
-| Outbound SMTP | **blocked below Pro** — take an HTTPS mail API | look it up before choosing SMTP | look it up before choosing SMTP | look it up before choosing SMTP |
-| The trap | usage billing has no ceiling, and no SMTP on the cheaper plans | **the free tiers** (below) | check the database price first | pick the region twice |
+**Every other host works too, and gets no section here on purpose.** What a
+host has to offer is the list under *What this app needs from a host* above;
+what a deploy has to do, in order, with the command for each step and how to
+know it is done, is [`deploy-runbook.md`](deploy-runbook.md) — written so that an
+agent can carry it out on whichever host the user already has. The image in
+`Dockerfile.selfhost` is a building block for a host that runs containers; we
+have not tested it on any host, and a deploy built on it is the operator's to
+verify (`node run.mjs health --url …`).
+
+Render also hands out an https address of its own (`…onrender.com`) — good for
+seeing that the deploy answers, and not an address the app can live on: the
+sign-in mails need a sender on the app's own domain, so `APP_URL` is a domain of
+the user's from the first STAGING deploy on.
 
 ### What it costs — look it up, never quote it from memory
 
@@ -80,7 +91,7 @@ anything.
 So: **read the host's own pricing page at the time**, and give one rough monthly
 estimate for what this app actually needs — **one small always-on instance plus
 one small Postgres**. Both parts, not just the app; the database is regularly the
-larger half, and on one of the four it is several times the app.
+larger half.
 
 **And two more lines belong in the same sentence, because neither is optional:**
 
@@ -92,14 +103,9 @@ larger half, and on one of the four it is several times the app.
   plan that covers the app's sign-in volume; do not promise that it costs
   nothing.
 
-Two things about the shape of it are stable enough to say without looking:
-
-- **The four are not in the same price bracket.** Three land close together;
-  **Fly.io's managed Postgres is the outlier by a wide margin**. Do not recommend
-  Fly without pricing its database first — the deploy experience is the best of
-  the four, and that is exactly why somebody ends up there without noticing.
-- **Nothing here is free**, and the free tiers that exist are not a saving (next
-  section).
+One thing about the shape of it is stable enough to say without looking:
+**nothing here is free**, and the free tiers that exist are not a saving (next
+section).
 
 **The order that works: domain → mail service → host → deploy.** The domain
 first, because the sender has to live on it; the mail service second, because
@@ -108,13 +114,8 @@ does not work is the tempting one — host, deploy, then mail, then a domain
 "later" — because it discovers the domain question with three accounts already
 created and the app on a server, refusing to start.
 
-**Which one?** If the user has no opinion: **Railway** — shortest path, and no
-surprise on the database. Railway blocks outbound SMTP on everything below its
-Pro plan, so the mail goes through Brevo or Postmark there. **Fly.io** if the agent should do everything and the
-user nothing, once the database price has been named and accepted; a sensible
-middle is the app on Fly.io with the database elsewhere (see its section).
-Render is the one to be careful with, DigitalOcean the one to pick if the user
-is already there.
+**Which one?** Render, unless the user already pays for a host that meets the
+list at the top of this page — then that one, by [`deploy-runbook.md`](deploy-runbook.md).
 
 ### The free tiers, and why this app should not be on one
 
@@ -134,6 +135,19 @@ looks like a bug in your app three weeks later:
 Say this once, plainly, and let the user decide. It is their money and their
 risk — but nobody should discover either of these from a support mail.
 
+### Vercel and Netlify — not a host for this app
+
+They run an app as functions that start per request and stop afterwards. The
+pages answer, and that is exactly what makes it treacherous: **nothing here runs
+between requests.** The scheduler that deletes the IPN log's buyer data after 60
+days (`docs/cron.md`), the operations watchdog that mails you when payments stop
+arriving and the course digests all live in a process that keeps running — on
+these platforms there is none, and nothing says so.
+`node run.mjs doctor --deploy` warns when it finds a `vercel.json`, a `netlify.toml` or their
+folders. If you must, the timing can come from outside (*If you would rather
+your platform did the timing*, below) — but that is one more thing to keep
+alive, for a problem the five hosts in this document do not have.
+
 ## What has to be in the environment
 
 Everything below is set **at the host**, never in the repository. The values are
@@ -147,7 +161,7 @@ sign in to):
 |---|---|
 | `DATABASE_URL` | from the host's Postgres — usually injected for you |
 | `AUTH_SECRET` | `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
-| `AUTH_TRUST_HOST` | `true` — all four run the app behind a proxy |
+| `AUTH_TRUST_HOST` | `true` — every host runs the app behind a proxy |
 | `APP_URL` | the live domain, `https://…`, no trailing slash. **This is where the sign-in link points** — `AUTH_TRUST_HOST` only says which `Host` values are accepted, and behind a router that is `localhost:8080`. `AUTH_URL` is derived from this and must not be set to anything else (`docs/auth-setup.md`) |
 | `APP_ENV` | `production` (or `staging`) |
 
@@ -156,7 +170,7 @@ caller is* below):
 
 | Variable | Value |
 |---|---|
-| `TRUSTED_CLIENT_IP_HEADER` | the header your host sets and a client cannot forge — `fly-client-ip`, `do-connecting-ip`, `true-client-ip`. Set this where it exists and nothing else is needed |
+| `TRUSTED_CLIENT_IP_HEADER` | the header your host sets and a client cannot forge — on Render `true-client-ip`. Set this where it exists and nothing else is needed |
 | `TRUSTED_PROXY_HOPS` | the fallback when there is no such header: how many entries at the RIGHT end of `x-forwarded-for` your infrastructure added. Default `1` |
 
 | **mail — one of the three** | `BREVO_API_KEY` + `BREVO_SENDER`, **or** `POSTMARK_SERVER_TOKEN` + `POSTMARK_SENDER`, **or** `SMTP_HOST` + `SMTP_USER` + `SMTP_PASSWORD` (+ `SMTP_FROM`) — SMTP only where the host lets it out |
@@ -175,8 +189,8 @@ caller is* below):
 > `node run.mjs mail-setup` walks through it locally, `docs/auth-setup.md` has
 > the detail.
 >
-> **And SMTP is the wrong choice on a host that blocks it.** Railway does on
-> every plan below Pro. There the app does NOT abort — it starts, logs
+> **And SMTP is the wrong choice on a host that blocks it.** Several hosts do on
+> their cheaper plans. There the app does NOT abort — it starts, logs
 > `[mail] SMTP … is not reachable from this server` once, and every sign-in
 > after that fails with `Connection timeout`. `mail-setup`'s test mail cannot
 > see this, because it leaves from your own machine;
@@ -236,7 +250,7 @@ as `…_PROD` reference copies), and copied from there to the host under the
 | `CRON_SECRET` | to check from your machine whether the scheduled jobs are running (`node run.mjs cron --list --url …`, below), and if the host does the timing instead of the app. Without it that endpoint refuses to run at all |
 | `DIAGNOSTICS_SECRET` | to read this app's own error window from your machine with `node run.mjs errors --url …` (below). Without it that endpoint answers 404 like a route that was never built |
 | `APP_TIME_ZONE` | the zone dates are rendered in (default `Europe/Berlin`) |
-| `DB_POOL_MAX` | lower than 10 on a small database — see the note under Railway |
+| `DB_POOL_MAX` | lower than 10 on a small database — if the log says `too many clients`, set `5` |
 | `NEXT_PUBLIC_APP_NAME` | the app's name in the interface |
 | `MEDIA_S3_PUBLIC_BASE_URL` | where a browser reads public files — a CDN or a custom domain on the bucket (`docs/visuals.md`) |
 
@@ -253,7 +267,7 @@ a header. `lib/setup/rules.ts` → `clientAddress()` is the one place that reads
 one.
 
 🚨 **The tree used to say "the app runs behind a proxy that OVERWRITES
-`x-forwarded-for` (Railway, Render, Fly all do)" and read the LEFTMOST entry on
+`x-forwarded-for` (the big platforms all do)" and read the LEFTMOST entry on
 that basis. Nobody had measured it, and it is false.** Checked against the
 vendors' own words on 2026-09-10 (finding M-5): the leftmost entry is exactly
 the part a caller writes for themselves, so the meters could be handed a fresh
@@ -262,11 +276,9 @@ how far.
 
 | Host | What arrives | Set this |
 |---|---|---|
-| **Fly.io** | **appends** — documented, and measured: a request sent with `X-Forwarded-For: 1.2.3.4` arrived as `1.2.3.4, <real client>, <fly ip>`. Fly also sets its own header, which a client cannot forge because the service port is not reachable directly | `TRUSTED_CLIENT_IP_HEADER=fly-client-ip` |
-| **nginx, Caddy, Traefik or any single reverse proxy of your own** | **appends the client only** — the usual `proxy_add_x_forwarded_for` shape: a request sent with `X-Forwarded-For: 1.2.3.4` arrives as `1.2.3.4, <real client>`. Nothing of the proxy itself is in the chain, so the real client is the RIGHTMOST entry | `TRUSTED_PROXY_HOPS=0` — the default of 1 is written for hosts like Fly that append their own address as well, and behind a plain proxy it would read the forged entry |
-| **DigitalOcean App Platform** | the client is **not in `x-forwarded-for` at all** — that header carries the DO ingress server. DO documents its own header instead | `TRUSTED_CLIENT_IP_HEADER=do-connecting-ip` |
+| **nginx, Caddy, Traefik or any single reverse proxy of your own** | **appends the client only** — the usual `proxy_add_x_forwarded_for` shape: a request sent with `X-Forwarded-For: 1.2.3.4` arrives as `1.2.3.4, <real client>`. Nothing of the proxy itself is in the chain, so the real client is the RIGHTMOST entry | `TRUSTED_PROXY_HOPS=0` — the default of 1 is written for platforms that append their own address as well, and behind a plain proxy it would read the forged entry |
+| **any other host** | unknown until measured — platforms append, strip or use a header of their own, and their staff answers have contradicted each other | **Measure it yourself, once, after the first deploy** (below). Until you have, `TRUSTED_PROXY_HOPS=1` is the default and the brakes are approximate |
 | **Render** | **appends**, with Cloudflare in front of Render's load balancer (Cloudflare documents appending). A real chain looked like `<client>, <cloudflare>, <render lb>`. Cloudflare's own header carries the client and cannot be forged through their edge | `TRUSTED_CLIENT_IP_HEADER=true-client-ip` — or, without it, `TRUSTED_PROXY_HOPS=2`. ⚠️ Render's own documented snippet (`trust proxy 1` plus `split(',')[0]`) is wrong in both halves |
-| **Railway** | ⚠️ **unresolved.** Three Railway staff answers contradict each other — one says the edge appends and the rightmost value is the trustworthy one, another says they strip and the leftmost is, a third says both in one sentence. Their documentation does not mention the header, and `x-real-ip` is reported by Railway themselves as carrying the CDN edge address in some setups | **Measure it yourself, once, after the first deploy** (below). Until you have, `TRUSTED_PROXY_HOPS=1` is the default and the brakes are approximate |
 
 **How to measure it yourself — five minutes, and it beats any table.** Against
 your own deployed app:
@@ -343,63 +355,7 @@ whole story — what travels with a deploy and what never does — is
 
 ---
 
-## Railway
-
-**What the user books:** a Railway account (GitHub sign-in), then the **Hobby**
-plan — Railway has no free tier that runs anything permanently. Postgres is a
-service inside the same project, billed by usage. Before that: the domain, and a
-mail service with an HTTPS API (Brevo or Postmark), because Hobby blocks SMTP.
-
-**How the agent gets in:**
-
-```
-node run.mjs doctor --deploy     # names the install command for THIS system
-railway login                    # opens the browser — the user confirms, once
-railway whoami                   # proof it worked
-```
-
-For a machine that has no browser, the user creates a token in the dashboard
-(*Account Settings → Tokens*) and it travels as an environment variable:
-
-```
-RAILWAY_TOKEN=…  railway status
-```
-
-**The deploy:**
-
-1. `railway init` (or *New Project → Deploy from GitHub repo* in the dashboard).
-2. Add Postgres: `railway add --database postgres`. **The app does not get
-   `DATABASE_URL` from this by itself** — the database is a service of its own,
-   with its own variables, and the app service has to point at it:
-
-   ```
-   railway variables --set "DATABASE_URL=${{Postgres.DATABASE_URL}}" --service <app>
-   ```
-
-   That is a **reference**, not a copy: it resolves at deploy time, so it still
-   holds after the database is rotated or moved. Pasting the literal string is
-   the version that works today and breaks quietly later. (`Postgres` is the
-   database service's name — `railway status` shows what yours is called.)
-3. Variables: `railway variables --set "AUTH_SECRET=…" --set "APP_ENV=production"`
-   … — everything from the table above. Quote each pair; several of these values
-   contain characters a shell would otherwise eat.
-4. Set the **pre-deploy command** to `npm run db:migrate` (service → *Settings →
-   Deploy*). This is the migration hook; without it you are migrating by hand
-   after every schema change, and one day you will forget.
-5. `railway up`, or push to the connected branch.
-6. Domain: *Settings → Networking* shows the `…up.railway.app` address, which
-   is enough to see that the deploy answers. The app's own domain is a CNAME
-   there — `test.your-domain.de` for STAGING, the domain itself for PROD — and
-   that is what goes into `APP_URL`.
-
-**Three Railway-specific things.** Usage billing has **no ceiling by default** —
-set a spend limit in the dashboard on day one. Its Postgres plans are small on
-connections; if the app logs `too many clients`, set `DB_POOL_MAX=5`. And
-**outbound SMTP is disabled on Free, Trial and Hobby** — Railway's own
-documentation says to use a transactional mail service with an HTTPS API there,
-which here means Brevo or Postmark (`node run.mjs mail-setup`, options 1 and 2).
-
-## Render
+## Render — the steps
 
 **What the user books:** a Render account, a **Starter** web service (not Free —
 see above) and a **paid Postgres** (the free one expires after a month).
@@ -409,7 +365,18 @@ Render is set up in the dashboard; the user clicks. There is an API and a CLI,
 but the first-time setup is a browser flow (authorising GitHub, picking plans),
 so plan for guiding rather than doing.
 
-**The deploy:**
+**The short way: the Blueprint.** The app ships a `render.yaml` that creates
+the web service AND its Postgres in Frankfurt, wires `DATABASE_URL` to the
+database's internal address, sets the migration as the pre-deploy command and
+generates `AUTH_SECRET`, `CRON_SECRET` and `DIAGNOSTICS_SECRET`. In the
+dashboard: *New → Blueprint*, connect the repository, rename `my-app` if you
+like, and Render asks once for every value marked `sync: false` — `APP_URL`,
+mail, bucket, Digistore24. Both plans in it are paid on purpose (*The free
+tiers*, above); look the prices up before you click *Deploy Blueprint*. The
+file was checked against Render's own JSON schema on 2026-12-19 and has not yet
+been run against Render itself — the click path below is the one that has.
+
+**The deploy, by hand:**
 
 1. *New → Web Service* → connect the repo.
    - Build command: `npm ci && npm run build`
@@ -424,193 +391,6 @@ so plan for guiding rather than doing.
    and know that this is the manual step you will eventually skip.
 5. Domain: `…onrender.com` answers straight away; the app's own domain goes on
    under *Settings → Custom Domain*, and that one goes into `APP_URL`.
-
-## Fly.io
-
-The one the agent can do end to end, because everything is a command — and the
-one where the database costs real money. Read the next paragraph before
-recommending it.
-
-**What the user books:** a Fly account with a payment method. The app itself is
-cheap — a shared-CPU machine, no plan to choose up front. **The database is
-not.** Fly's Managed Postgres has no small entry plan the way the other three
-do; its cheapest tier is a real managed database with high availability, backups
-and connection pooling, and it is priced like one. **Look up the current MPG
-price before you recommend Fly at all**, and say it out loud.
-
-Three honest options, and the user picks:
-
-| | |
-|---|---|
-| **Fly app + Fly MPG** | everything in one place, everything scriptable, backups and failover included — and the most expensive of these four combinations by some way |
-| **Fly app + an external Postgres** (Neon, Supabase) | keeps the part that makes Fly nice — the deploy — and drops the part that makes it expensive. Put the connection string in `DATABASE_URL` by hand and skip step 2 below |
-| **Another host entirely** | if the database price is the deciding factor, Railway is the shorter path anyway |
-
-**Never the unmanaged one as a way to save money.** `fly postgres create` makes a
-Postgres *you* operate: Fly says plainly it offers no support for it, and
-scaling, version upgrades, security patches, off-site backups and outage
-recovery are yours. For somebody launching their first SaaS that is not a
-cheaper database, it is an unpaid second job with their customers' data on it.
-
-**MPG is not in every region.** The list is shorter than Fly's app regions and
-is being extended; check it before choosing one (`fly mpg create` offers what is
-available). If the user's region is not among them, that is an argument for the
-external database, not for putting the app somewhere far from its data.
-
-**How the agent gets in:**
-
-```
-node run.mjs doctor --deploy     # names the install command for THIS system
-flyctl auth login                # browser, once
-flyctl auth whoami
-```
-
-Headless: the user creates a token (`flyctl tokens create deploy`, or in the
-dashboard) and it travels as `FLY_API_TOKEN`.
-
-**The deploy:**
-
-1. `fly launch` — detects Next.js, writes a `Dockerfile` and a `fly.toml`, and
-   asks about a database. Say **no** to Postgres here and decide it in step 2 on
-   purpose, with the price on the table, rather than accepting what the wizard
-   picks.
-2. Postgres, if it is to be Fly's:
-   ```
-   fly mpg create --name my-saas-db --region fra --plan basic --volume-size 10
-   fly mpg attach <cluster-id> -a my-saas
-   ```
-   `attach` **sets `DATABASE_URL` on the app itself** — there is no string to
-   copy. It sets the *pooled* URL (PgBouncer), which is the right default: the
-   app opens its own pool on top, and a pooler in front of a 1 GB database is
-   what keeps a handful of app instances from exhausting its connections.
-   Same region as the app, both times.
-
-   With an external database instead, skip this step and set the connection
-   string as a secret in step 3 like any other value.
-3. Secrets — one command, and they are encrypted at rest:
-   ```
-   fly secrets set AUTH_SECRET=… APP_ENV=production APP_URL=https://… \
-     BREVO_API_KEY=… BREVO_SENDER=… EMAIL_FROM=… \
-     DIGISTORE_API_KEY=… DIGISTORE_IPN_PASSPHRASE=… DIGISTORE_IPN_DOMAIN_ID=…
-   ```
-4. **The migration hook** — into `fly.toml`, and this is the piece `fly launch`
-   does not write for you:
-   ```toml
-   [deploy]
-     release_command = "npm run db:migrate"
-   ```
-   It runs in a one-off machine before the new version takes traffic. A failing
-   migration cancels the release instead of publishing a broken app.
-5. `fly deploy`. Then `fly logs`, and `fly status` for what is running.
-6. Domain: `…fly.dev` answers straight away; `fly certs add your-domain.com`
-   puts the app's own on, after pointing the DNS at it, and that one goes into
-   `APP_URL`.
-
-**Check the generated Dockerfile once.** `fly launch` writes it from what it
-finds, and it prunes devDependencies for the runtime image — which is fine here
-(`next`, `drizzle-orm` and `postgres` are all runtime dependencies), but it is
-worth a look rather than a hope.
-
-**If the app logs `prepared statement "…" already exists`, the pooler is why.**
-`fly mpg attach` hands over the pooled URL, and a PgBouncer pooling per
-transaction can hand two statements of one prepared query to two different
-backend connections. This app talks to Postgres through `postgres.js`, which
-prepares by default. Two ways out, in this order: the app's own pool is small
-enough not to need the pooler (`DB_POOL_MAX=5` and the **direct** connection URL
-from the MPG dashboard), or `prepare: false` on the client in `db/index.ts`.
-Current PgBouncer versions support prepared statements in transaction mode, so
-this may never appear — it is here because when it does, it appears in
-production, under load, and reads like a bug in the app.
-
-## DigitalOcean App Platform
-
-**What the user books:** a DigitalOcean account, an **App Platform** app on the
-Basic plan, and a database. Two shapes: a **dev database** (single node, cheapest,
-fine to start) or a **managed Postgres cluster** (more expensive, backups and
-failover). Both are created alongside the app.
-
-**How the agent gets in:**
-
-```
-node run.mjs doctor --deploy     # names the install command for THIS system
-doctl auth init                  # asks for a Personal Access Token
-doctl account get
-```
-
-The token is the one thing only the user can produce: **API → Tokens →
-Generate New Token**, scope *write*. It goes into `doctl auth init` or into
-`DIGITALOCEAN_ACCESS_TOKEN` — and nowhere near the repository.
-
-**The deploy.** App Platform is described by a spec file, which is the part
-worth having in the repo — the dashboard flow is the same thing with more
-clicking. Write `.do/app.yaml`:
-
-```yaml
-name: my-saas
-region: fra                      # the same region as the database
-services:
-  - name: web
-    github:
-      repo: YOUR-NAME/YOUR-REPO
-      branch: main
-      deploy_on_push: true
-    build_command: npm ci && npm run build
-    run_command: npm run start
-    instance_size_slug: apps-s-1vcpu-0.5gb
-    instance_count: 1
-    http_port: 8080
-    envs:
-      - key: DATABASE_URL
-        value: ${db.DATABASE_URL}     # the binding — never a pasted string
-      - key: APP_ENV
-        value: production
-      - key: AUTH_TRUST_HOST
-        value: "true"
-      - key: AUTH_SECRET
-        value: …
-        type: SECRET
-jobs:
-  - name: migrate
-    kind: PRE_DEPLOY               # runs before the new version takes traffic
-    github:
-      repo: YOUR-NAME/YOUR-REPO
-      branch: main
-    build_command: npm ci
-    run_command: npm run db:migrate
-    envs:
-      - key: DATABASE_URL
-        value: ${db.DATABASE_URL}
-databases:
-  - name: db                       # this name is what ${db.DATABASE_URL} refers to
-    engine: PG
-    version: "16"
-    production: false              # false = the cheap dev database; true = a managed cluster
-```
-
-Then `doctl apps create --spec .do/app.yaml`, and afterwards
-`doctl apps update <id> --spec .do/app.yaml`.
-
-**Four DigitalOcean-specific things:**
-
-- **`http_port` must match.** App Platform routes to the port it is told;
-  `npm run start` listens on `PORT`, which the platform sets. Leave both alone
-  and they agree — the number above is only there because the spec wants one.
-- **Pick the region twice, the same both times.** An app in Frankfurt talking to
-  a database in New York works, and is slow in a way that looks like your code.
-- **Secrets go in as `type: SECRET`**, which encrypts them; without it the value
-  sits readable in the app spec, and the spec is in your repository.
-- **Its Postgres requires SSL.** The connection string DigitalOcean hands over
-  carries `?sslmode=require`, and the app honours what the URL says. Take the
-  string as given — trimming the parameter is how you get a connection refused
-  on the first request and not before.
-
-**What `sslmode=require` does not do, on any host:** it encrypts, and it does not
-check WHO answered. Between an app and a database on the host's private network
-that is the usual arrangement. Where the connection crosses the public internet,
-ask the provider for its CA certificate, put the file into the deploy, and set
-`?sslmode=verify-full` together with `NODE_EXTRA_CA_CERTS=/path/to/ca.crt`.
-
----
 
 ## Connecting Digistore24
 
@@ -632,14 +412,22 @@ ask the provider for its CA certificate, put the file into the deploy, and set
    the unsuffixed keys.)
 3. Put the values into the host's secrets — **unsuffixed**, that is what the
    app reads: `DIGISTORE_API_KEY`, `DIGISTORE_IPN_PASSPHRASE` (= the `_PROD`
-   value), `DIGISTORE_IPN_DOMAIN_ID` (= the `_PROD` value). Redeploy.
-   **On Railway or Fly one command does it and checks it:**
-   `node run.mjs ds24-ipn-secrets --env prod` shows the target (project and
-   service, or the Fly app) and the keys — never a value; `--apply` writes them
-   (the host redeploys by itself) and then waits until the live app accepts a
-   connection test signed with the local `_PROD` passphrase. On any other host
-   it names the three lines to set by hand; `--check` afterwards gives the same
-   verdict: accepted, **no passphrase at the host**, or **a different one**.
+   value), `DIGISTORE_IPN_DOMAIN_ID` (= the `_PROD` value) — and the app has to
+   be redeployed before it reads them. **One command does it, on any host, and
+   checks it:** `node run.mjs ds24-ipn-secrets --env prod` shows the target and
+   the keys — never a value. Then one of three ways:
+   - **Render:** `--host render --apply` (`RENDER_API_KEY` in `.env`; `--service
+     <name>` when the workspace has more than one web service) sets each key,
+     starts the deploy Render needs to read them, and waits for it.
+   - **Any host with a CLI:** `--apply --set-command "<its command> {key}={value}"`
+     runs that command once per key, without a shell, and prints no value.
+   - **Any host with only a dashboard:** `--to-file .dev/host-secrets.env`
+     writes the three lines for pasting there — delete the file afterwards.
+
+   Every way ends in the same proof, also on its own as `--check`: a connection
+   test signed with the local `_PROD` passphrase, and one of three verdicts —
+   accepted, **no passphrase at the host**, or **a different one**. `--url
+   https://…` names the live address when `APP_URL_PROD` is not the one.
 4. Trigger "test connection" in Digistore24 → the IPN must answer `200`.
 
 ## Scheduled cleanup
@@ -703,7 +491,7 @@ cleanup at 03:00 and not "24 h after last time". Both are handled the same way:
    Authorization: Bearer <CRON_SECRET>
    ```
 
-   - **Railway / Render / Fly / DigitalOcean:** a cron job running
+   - **Render, or any platform with scheduled jobs:** a cron job running
      `curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" \
      https://YOUR-DOMAIN/api/cron`.
    - **A plain server / crontab:** the same `curl` line — or, with database
@@ -851,8 +639,8 @@ sequence.
 
 At the host, in its own secret storage, and nowhere else. Not in the repo, not
 in `.env` on a server, not in an app spec that is committed, not in a chat
-message. The hosting **token** — `RAILWAY_TOKEN`, `FLY_API_TOKEN`, the
-DigitalOcean PAT — is the sharpest of them: it is not one app's secret, it is
+message. The hosting **token** — `RENDER_API_KEY`, or whatever your host calls
+its API key — is the sharpest of them: it is not one app's secret, it is
 the account. It belongs in the shell of whoever is deploying, for as long as the
 deploy takes, and it is revocable at the host the moment it has been somewhere
 it should not be.

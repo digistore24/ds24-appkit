@@ -211,6 +211,31 @@ const INVENTORY: Entry[] = [
       "a download this project does not put inside a test run.",
   },
   {
+    file: "render.yaml",
+    tool: "Render Blueprints",
+    klass: "nobody",
+    why:
+      "only Render reads it, from a Blueprint the operator creates. Checked once against Render's " +
+      "JSON schema (2026-12-19); its load-bearing lines are held by scripts/host-configs.test.ts.",
+    sentenceIn: "render.yaml",
+  },
+  {
+    file: "Dockerfile.selfhost",
+    tool: "Docker (BuildKit)",
+    klass: "nobody",
+    why:
+      "only a `docker build` reads it — minutes long and a Docker daemon nobody may assume, so " +
+      "no test runs it. Built and run by hand 2026-12-19 (docs/deploy-runbook.md).",
+    sentenceIn: "Dockerfile.selfhost",
+  },
+  {
+    file: "Dockerfile.selfhost.dockerignore",
+    tool: "Docker (BuildKit)",
+    klass: "nobody",
+    why: "read by the same `docker build` as Dockerfile.selfhost, and by nothing else.",
+    sentenceIn: "Dockerfile.selfhost.dockerignore",
+  },
+  {
     file: ".nvmrc",
     tool: "nvm / fnm / asdf",
     klass: "nobody",

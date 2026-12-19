@@ -12,7 +12,7 @@
 //
 // ── Why checked in rather than built ───────────────────────────────────────
 // Because the customer's `npm run build` must not depend on a code generator
-// having run. The deploy contract is `npm ci && npm run build`, on four hosts,
+// having run. The deploy contract is `npm ci && npm run build`, on every host,
 // and nothing in it regenerates anything. So the generated files are ordinary
 // source files, and `scripts/modules/generated.test.ts` fails the build when
 // they no longer match the manifests — the same shape `agents-md-check` and
