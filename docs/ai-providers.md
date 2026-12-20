@@ -93,6 +93,7 @@ And the same file once you have chosen a company:
 | `provider` | One of the five, or `"auto"`. |
 | `model` | The provider's own model id, exactly as they spell it. |
 | `maxTokens` | Cap on the answer. It is a cost lever, which is why it lives here rather than in the feature. |
+| `fallback` | *(optional, per task)* A **standby** company for when the first one stays busy — [below](#a-standby-for-when-the-provider-is-busy). |
 | `providerOptions` | Passed to that provider **verbatim**. The layer never reads it — except for `cacheTtl`, which is its own word (below). `{"thinking": …}` for Anthropic, `{"reasoning_effort": …}` for OpenAI, `{"generationConfig": …}` for Gemini. Not portable between providers — but neither is the model name. ⚠️ Verbatim means the provider judges it: Anthropic's API version `2026-10-21` (SDK 1.x, shipped here) no longer takes `temperature`, `top_p` or `top_k` — measured 2026-10-22, a binding carrying one answers `400 temperature: Extra inputs are not permitted` on every call of that task. |
 
 ### `"auto"` — the shipped default
@@ -785,6 +786,50 @@ What you do about it, per task in `config/ai-models.json`:
 5. **Treat `truncated` as a failure where a partial answer is useless** —
    check it before parsing, and do not charge for it (`check → work → charge`).
 
+## A standby for when the provider is busy
+
+A company that is overloaded answers `providerRefused` (429, 529, 503), and
+`runTask` tries again twice. An outage that lasts longer than a few seconds
+still reaches the member as "try again later". If you have a key for a
+**second** company, a task can name it as a standby:
+
+```json
+"chat": {
+  "provider": "anthropic",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4000,
+  "fallback": { "provider": "openai", "model": "auto" }
+}
+```
+
+- **Only for "busy".** The standby is asked once, after the first company's
+  retries ran out, for `providerRefused` and nothing else. A wrong key, an
+  empty account, a bad model id or a cut-off answer never switch — a standby
+  would hide those for as long as it worked.
+- **Per task, and only behind a named first choice.** Not on `default` (it
+  would reach `image`, and not every company draws), and not behind
+  `"auto"` — the standby has to be a different company, which `"auto"` cannot
+  promise. `model: "auto"` is the standby's own default model.
+- **Its own options.** The task's `providerOptions` are the first company's
+  vocabulary and never travel; give the standby its own `providerOptions` if
+  it needs any. `maxTokens` and `timeoutMs` are the task's and apply to both.
+- **Inside the same time budget**, with at least 5 s left — no request runs
+  past `timeoutMs`. A stream switches only before its first token: half an
+  answer from one company and the rest from another is no answer.
+- **Recorded under the company that answered**: each attempt is a row, so the
+  cost page shows the refusals and bills the standby's answer to the standby.
+  Put its model into `config/ai-prices.json` — `ai-check` lists it when the
+  price is missing. The log says `asking the standby …` every time.
+- **The answer may sound different.** Another company, another model: if the
+  assistant's handbook has it name its model, take that line out.
+- **The live check never switches** — `ai-check --live` reports the busy
+  provider, which is what it is for, and does not call the standby.
+
+`node run.mjs ai-check` shows the standby under the task (`standby openai ·
+…`) and names every way it can be wrong — missing key, same company twice,
+another company's options — as a problem. A standby whose key is missing on
+the machine is simply not used.
+
 ## When something fails
 
 Every failure is a typed outcome, translated in both languages, recorded on the
@@ -794,7 +839,7 @@ row:
 |---|---|
 | `noCredential` | The key for that provider is missing or rejected. `ai-check` names it. |
 | `unknownModel` | The model id is wrong, or that provider does not serve it. |
-| `providerRefused` | Rate limit or overload at the provider. `runTask` already tried again twice — after 1 s and 3 s, and only inside the task's `timeoutMs` — so a member who sees it met a provider that stayed busy. Each attempt is its own row; many of them in a row is the sign to move the task to a paid key or another provider. A stream is retried only before its first token. |
+| `providerRefused` | Rate limit or overload at the provider. `runTask` already tried again twice — after 1 s and 3 s, and only inside the task's `timeoutMs` — so a member who sees it met a provider that stayed busy. Each attempt is its own row; many of them in a row is the sign to move the task to a paid key or another provider — or to give it a [standby](#a-standby-for-when-the-provider-is-busy). A stream is retried only before its first token. |
 | `providerUnreachable` | Network, or the request timed out. |
 | `requestTooLarge` | The prompt is bigger than the model takes. |
 | `providerFailed` | Anything else. The detail is in `node run.mjs logs`. |

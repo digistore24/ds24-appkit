@@ -255,6 +255,11 @@ One config change, and nothing in the code moves:
 3. Price entry in `config/ai-prices.json`.
 4. `node run.mjs ai-check`.
 
+**"Anthropic was down and the chat with it" — and they have a second key:**
+a `fallback` on the task is the answer, asked only when the first company stays
+busy ([`docs/ai-providers.md`](../../../docs/ai-providers.md) → *A standby for
+when the provider is busy*). Never offer it to somebody with one key.
+
 Old usage rows keep the provider, the model and the currency they were recorded
 with, so the cost page stays truthful about the past. That is deliberate — a
 report whose history changes when you edit a config is not a report.

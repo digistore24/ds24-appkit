@@ -4,7 +4,7 @@
      scripts/api-map.test.ts compares this file with what the generator
      produces, and a hand edit is undone by the next run. -->
 
-_51 files, 231 exported functions, 46 tables. Regenerate
+_51 files, 232 exported functions, 46 tables. Regenerate
 with `node run.mjs api-map` after adding an export or a table; the suite says so
 when it is behind._
 
@@ -164,6 +164,7 @@ tests — `docs/ux.md` owns each, this is where they are needed:
 - `mergedBinding(config, task)` — What the config SAYS for one task, before `"auto"` is resolved.
 - `resolveProvider(provider, configuredProviders = [], kind = "text")` — Which company actually answers — `"auto"` turned into a name.
 - `resolveBinding(config, task, configuredProviders = [])` — The binding for one task: which provider, which model, what limits.
+- `resolveFallback(config, task, configuredProviders = [])` — The standby for one task, resolved — or `null` when there is none this machine can use.
 - `bindingProblems(config, configuredProviders, { notes } = {})` — Everything wrong with `config/ai-models.json`, as sentences naming the fix.
 
 ## lib/ai/tasks.ts

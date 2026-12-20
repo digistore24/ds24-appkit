@@ -40,7 +40,7 @@ import {
   type ToolDefinition,
   type Usage,
 } from "./providers/types";
-import { bindingFor, type TaskId } from "./tasks";
+import { bindingFor, type Binding, type TaskId } from "./tasks";
 import { logLine, recordUsage, type UsageRecord } from "./usage";
 
 export interface TaskInput {
@@ -112,6 +112,35 @@ function retryDelay(error: unknown, attempt: number, deadline: number): number |
   return Date.now() + delay + MIN_ATTEMPT_MS <= deadline ? delay : null;
 }
 
+// ── Asking the standby when the retries did not help ────────────────────────
+//
+// `fallback` in `config/ai-models.json` (`resolveFallback` in task-rules.mjs):
+// ONE attempt at a second company, after the first one's retries ran out — for
+// a refusal only, inside the same budget, never for the live check, and for a
+// stream only while nothing has gone out (half an answer from one company and
+// the rest from another is not an answer). A wrong key, an empty account or a
+// cut-off answer never switch: a standby would hide them for as long as it
+// worked.
+type Leg = { provider: Binding["provider"]; model: string; providerOptions: Record<string, unknown> };
+
+function standbyFor(
+  binding: Binding,
+  error: unknown,
+  input: { retry?: boolean },
+  deadline: number,
+): Leg | null {
+  if (input.retry === false || !binding.fallback) return null;
+  if (!(error instanceof ProviderError) || error.code !== "providerRefused") return null;
+  return deadline - Date.now() >= MIN_ATTEMPT_MS ? binding.fallback : null;
+}
+
+function warnSwitch(task: TaskId, from: string, to: Leg): void {
+  console.warn(
+    `[ai] task "${task}": ${from} is still busy after its retries — asking the standby ` +
+      `${to.provider} (${to.model}) once (config/ai-models.json → tasks."${task}".fallback)`,
+  );
+}
+
 function warnTruncated(task: TaskId, provider: string, maxTokens: number): void {
   console.warn(
     `[ai] task "${task}" (${provider}) stopped at maxTokens=${maxTokens} — the answer is cut off. ` +
@@ -157,22 +186,27 @@ function finish(record: UsageRecord): void {
 export async function runTask(task: TaskId, input: TaskInput): Promise<TaskResult> {
   const { binding, request } = buildRequest(task, input);
   const deadline = Date.now() + request.timeoutMs;
+  const memberId = input.memberId ?? null;
 
-  const base = {
-    task,
-    provider: binding.provider,
-    model: binding.model,
-    memberId: input.memberId ?? null,
-  };
+  let leg: Leg = binding;
+  let onStandby = false;
 
   // One row per ATTEMPT: a refusal that a retry then covered is still what the
-  // Operator needs to see when a provider keeps being busy.
+  // Operator needs to see when a provider keeps being busy — and a standby's
+  // answer is recorded under the company that gave it, so the cost page bills
+  // the right account.
   for (let attempt = 0; ; attempt++) {
     const started = Date.now();
+    const base = { task, provider: leg.provider, model: leg.model, memberId };
     try {
-      const { adapter, key } = adapterFor(binding.provider);
+      const { adapter, key } = adapterFor(leg.provider);
       const result = await adapter.complete(
-        { ...request, timeoutMs: Math.max(1, deadline - started) },
+        {
+          ...request,
+          model: leg.model,
+          providerOptions: leg.providerOptions,
+          timeoutMs: Math.max(1, deadline - started),
+        },
         key,
       );
 
@@ -184,13 +218,13 @@ export async function runTask(task: TaskId, input: TaskInput): Promise<TaskResul
       });
 
       const truncated = isTruncated(result.stopReason);
-      if (truncated) warnTruncated(task, binding.provider, request.maxTokens);
+      if (truncated) warnTruncated(task, leg.provider, request.maxTokens);
 
       return {
         text: result.text,
         usage: result.usage,
-        provider: binding.provider,
-        model: binding.model,
+        provider: leg.provider,
+        model: leg.model,
         stopReason: result.stopReason,
         truncated,
         toolCalls: result.toolCalls,
@@ -202,13 +236,21 @@ export async function runTask(task: TaskId, input: TaskInput): Promise<TaskResul
         outcome: outcomeOf(error),
         latencyMs: Date.now() - started,
       });
+      if (onStandby) throw error;
       const delay = input.retry === false ? null : retryDelay(error, attempt, deadline);
-      if (delay === null) throw error;
-      console.warn(
-        `[ai] task "${task}": ${binding.provider} is busy (providerRefused) — ` +
-          `trying again in ${delay} ms (attempt ${attempt + 2} of ${RETRY_DELAYS_MS.length + 1})`,
-      );
-      await sleep(delay);
+      if (delay !== null) {
+        console.warn(
+          `[ai] task "${task}": ${leg.provider} is busy (providerRefused) — ` +
+            `trying again in ${delay} ms (attempt ${attempt + 2} of ${RETRY_DELAYS_MS.length + 1})`,
+        );
+        await sleep(delay);
+        continue;
+      }
+      const standby = standbyFor(binding, error, input, deadline);
+      if (standby === null) throw error;
+      warnSwitch(task, leg.provider, standby);
+      leg = standby;
+      onStandby = true;
     }
   }
 }
@@ -228,14 +270,9 @@ export async function* streamTask(
 ): AsyncGenerator<StreamEvent> {
   const { binding, request } = buildRequest(task, input);
   const started = Date.now();
+  const memberId = input.memberId ?? null;
 
-  const base = {
-    task,
-    provider: binding.provider,
-    model: binding.model,
-    memberId: input.memberId ?? null,
-  };
-
+  let leg: Leg = binding;
   let usage: Usage | null = null;
   let outcome = "ok";
   let recorded = false;
@@ -243,29 +280,46 @@ export async function* streamTask(
   const record = () => {
     if (recorded) return;
     recorded = true;
-    finish({ ...base, usage, outcome, latencyMs: Date.now() - started });
+    finish({
+      task,
+      provider: leg.provider,
+      model: leg.model,
+      memberId,
+      usage,
+      outcome,
+      latencyMs: Date.now() - started,
+    });
   };
 
   try {
-    const { adapter, key } = adapterFor(binding.provider);
     const deadline = started + request.timeoutMs;
 
     // A stream is retried only while NOTHING has gone out yet: once a token has
     // reached the reader, starting over would show them the answer twice. The
     // refused attempts are not recorded on their own — the one row of this
     // stream carries the outcome that counted, and the log line says it waited.
+    // The one exception is a switch to the standby: the first company's
+    // refusal gets its row there, because the stream's own row will then name
+    // the standby, and "the first choice kept refusing" must stay visible.
+    let onStandby = false;
     for (let attempt = 0; ; attempt++) {
       let yielded = false;
       try {
+        const { adapter, key } = adapterFor(leg.provider);
         const events = adapter.stream(
-          { ...request, timeoutMs: Math.max(1, deadline - Date.now()) },
+          {
+            ...request,
+            model: leg.model,
+            providerOptions: leg.providerOptions,
+            timeoutMs: Math.max(1, deadline - Date.now()),
+          },
           key,
         );
         for await (const event of events) {
           if (event.type === "done") {
             usage = event.usage;
             if (isTruncated(event.stopReason)) {
-              warnTruncated(task, binding.provider, request.maxTokens);
+              warnTruncated(task, leg.provider, request.maxTokens);
             }
           }
           yielded = true;
@@ -273,13 +327,30 @@ export async function* streamTask(
         }
         break;
       } catch (error) {
-        const delay = yielded || input.retry === false ? null : retryDelay(error, attempt, deadline);
-        if (delay === null) throw error;
-        console.warn(
-          `[ai] task "${task}": ${binding.provider} is busy (providerRefused) — ` +
-            `trying again in ${delay} ms (attempt ${attempt + 2} of ${RETRY_DELAYS_MS.length + 1})`,
-        );
-        await sleep(delay);
+        if (yielded || onStandby) throw error;
+        const delay = input.retry === false ? null : retryDelay(error, attempt, deadline);
+        if (delay !== null) {
+          console.warn(
+            `[ai] task "${task}": ${leg.provider} is busy (providerRefused) — ` +
+              `trying again in ${delay} ms (attempt ${attempt + 2} of ${RETRY_DELAYS_MS.length + 1})`,
+          );
+          await sleep(delay);
+          continue;
+        }
+        const standby = standbyFor(binding, error, input, deadline);
+        if (standby === null) throw error;
+        finish({
+          task,
+          provider: leg.provider,
+          model: leg.model,
+          memberId,
+          usage: null,
+          outcome: outcomeOf(error),
+          latencyMs: Date.now() - started,
+        });
+        warnSwitch(task, leg.provider, standby);
+        leg = standby;
+        onStandby = true;
       }
     }
   } catch (error) {
@@ -376,55 +447,70 @@ export async function runImageTask(
     );
   }
 
-  const base = {
-    task,
-    provider: binding.provider,
-    model: binding.model,
-    memberId: input.memberId ?? null,
-  };
+  // No retries here — a picture is billed per call, and a provider that is
+  // busy drawing is usually busy for longer than a request can wait. What there
+  // IS is the standby, once, when the task names one (`standbyFor`).
+  const timeoutMs = binding.timeoutMs || DEFAULT_TIMEOUT_MS;
+  const deadline = started + timeoutMs;
+  let leg: Leg = binding;
+  let onStandby = false;
 
-  try {
-    const { adapter, key } = imageAdapterFor(binding.provider);
-    const result = await adapter.createImage(
-      {
-        model: binding.model,
-        prompt: input.prompt,
-        n: wanted,
-        size: input.size,
-        timeoutMs: binding.timeoutMs || DEFAULT_TIMEOUT_MS,
-        providerOptions: binding.providerOptions,
-      },
-      key,
-    );
-
-    finish({
-      ...base,
-      usage: result.usage,
-      outcome: "ok",
-      latencyMs: Date.now() - started,
-    });
-
-    return {
-      images: result.images,
-      usage: result.usage,
-      provider: binding.provider,
-      model: binding.model,
+  for (;;) {
+    const attemptStarted = Date.now();
+    const base = {
+      task,
+      provider: leg.provider,
+      model: leg.model,
+      memberId: input.memberId ?? null,
     };
-  } catch (error) {
-    finish({
-      ...base,
-      // Not `null`. Gemini draws one picture per HTTP call, so a request for
-      // four that fails on the third has already produced and been billed for
-      // two — which `generateImage()` then discards, deliberately, because a
-      // partial result is a different contract than the text tasks have. What
-      // must not ALSO happen is those two vanishing from the accounts: with
-      // `usage: null` they were in no row, in no total, and not in the "could
-      // not account for" column either. An adapter that consumed nothing before
-      // failing sets nothing here, and the row is `null` exactly as before.
-      usage: error instanceof ProviderError ? (error.usage ?? null) : null,
-      outcome: outcomeOf(error),
-      latencyMs: Date.now() - started,
-    });
-    throw error;
+
+    try {
+      const { adapter, key } = imageAdapterFor(leg.provider);
+      const result = await adapter.createImage(
+        {
+          model: leg.model,
+          prompt: input.prompt,
+          n: wanted,
+          size: input.size,
+          timeoutMs: Math.max(1, deadline - attemptStarted),
+          providerOptions: leg.providerOptions,
+        },
+        key,
+      );
+
+      finish({
+        ...base,
+        usage: result.usage,
+        outcome: "ok",
+        latencyMs: Date.now() - attemptStarted,
+      });
+
+      return {
+        images: result.images,
+        usage: result.usage,
+        provider: leg.provider,
+        model: leg.model,
+      };
+    } catch (error) {
+      finish({
+        ...base,
+        // Not `null`. Gemini draws one picture per HTTP call, so a request for
+        // four that fails on the third has already produced and been billed for
+        // two — which `generateImage()` then discards, deliberately, because a
+        // partial result is a different contract than the text tasks have. What
+        // must not ALSO happen is those two vanishing from the accounts: with
+        // `usage: null` they were in no row, in no total, and not in the "could
+        // not account for" column either. An adapter that consumed nothing before
+        // failing sets nothing here, and the row is `null` exactly as before.
+        usage: error instanceof ProviderError ? (error.usage ?? null) : null,
+        outcome: outcomeOf(error),
+        latencyMs: Date.now() - attemptStarted,
+      });
+      const standby = onStandby ? null : standbyFor(binding, error, {}, deadline);
+      if (standby === null) throw error;
+      warnSwitch(task, leg.provider, standby);
+      leg = standby;
+      onStandby = true;
+    }
   }
 }

@@ -24,6 +24,7 @@ import {
   bindingProblems,
   kindOfTask,
   resolveBinding,
+  resolveFallback,
 } from "./task-rules.mjs";
 import { configuredProviders } from "./providers/registry";
 import { PROVIDER_IDS, isProviderId, type ProviderId } from "./providers/types";
@@ -52,6 +53,20 @@ export interface Binding {
   timeoutMs: number;
   /** Provider-shaped, passed to the adapter verbatim. Never read here (AD-13). */
   providerOptions: Record<string, unknown>;
+  /**
+   * Who answers when `provider` stays busy after its retries — `null` when the
+   * task names none, or none this machine can use (`resolveFallback` in
+   * `task-rules.mjs`). `maxTokens` and `timeoutMs` are the task's and apply to
+   * both; the options are the standby's own.
+   */
+  fallback: FallbackBinding | null;
+}
+
+/** The standby company for one task. */
+export interface FallbackBinding {
+  provider: ProviderId;
+  model: string;
+  providerOptions: Record<string, unknown>;
 }
 
 /**
@@ -69,7 +84,11 @@ export interface Binding {
  * a client component.
  */
 export function bindingFor(task: TaskId): Binding {
-  const binding = resolveBinding(raw, task, configuredProviders()) as Binding;
+  const configured = configuredProviders();
+  const binding = {
+    ...resolveBinding(raw, task, configured),
+    fallback: resolveFallback(raw, task, configured),
+  } as Binding;
 
   // `resolveProvider` inside `resolveBinding` already guarantees a real
   // provider id — a typo resolves like `"auto"` rather than travelling. This

@@ -1,6 +1,7 @@
 {
   "_comment": "Which provider and which model runs each job. A call in the code names a TASK ('chat'), never a model — so you change what runs here, without touching code. Tasks are declared in lib/ai/task-rules.mjs; a task with no entry below inherits 'default'. Check it with: node run.mjs ai-check. Details: docs/ai-providers.md.",
   "_autoComment": "\"auto\" means: run on whichever provider key is in the .env — put ONE of ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, MISTRAL_API_KEY or OPENROUTER_API_KEY there and the AI works, on that company's current default model (lib/ai/providers/ids.mjs). Name a company instead as soon as you have chosen one: a named binding is obeyed exactly as written and is never swapped for another. Naming a company means naming its 'model' too, and usually its 'providerOptions' — those three travel together and are not portable between companies.",
+  "_fallbackComment": "A task bound to a NAMED company may add \"fallback\": { \"provider\": \"openai\", \"model\": \"auto\" } — a second company that is asked once when the first one stays busy (429/overload) after its retries. Never for a wrong key or an empty account, never on default, never behind \"auto\". Details: docs/ai-providers.md → A standby for when the provider is busy.",
   "default": {
     "provider": "auto",
     "model": "auto",

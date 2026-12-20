@@ -21,10 +21,30 @@ vi.mock("./usage", async (importOriginal) => ({
   recordUsage: (record: UsageRecord) => void recorded.push(record),
 }));
 
-type Step = "refuse" | "fail" | { text: string; stopReason: string | null };
+type Step = "refuse" | "fail" | "partial" | { text: string; stopReason: string | null };
 let script: Step[] = [];
 let calls = 0;
 const timeouts: number[] = [];
+/** Which company each attempt went to, and with what — the standby's own model and options. */
+const asked: { provider: string; model: string; providerOptions: unknown }[] = [];
+
+// The binding under test: the real one, plus a standby when a test sets one.
+let standby: { provider: string; model: string; providerOptions: Record<string, unknown> } | null = null;
+let timeoutOverride: number | null = null;
+vi.mock("./tasks", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./tasks")>();
+  return {
+    ...real,
+    bindingFor: (task: Parameters<typeof real.bindingFor>[0]) => ({
+      ...real.bindingFor(task),
+      provider: "anthropic",
+      model: "first-model",
+      providerOptions: { thinking: { type: "enabled" } },
+      ...(timeoutOverride === null ? {} : { timeoutMs: timeoutOverride }),
+      fallback: standby,
+    }),
+  };
+});
 
 function next(): Step {
   calls += 1;
@@ -33,31 +53,46 @@ function next(): Step {
 
 vi.mock("./providers/registry", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./providers/registry")>()),
-  adapterFor: () => ({
+  adapterFor: (provider: string) => ({
     key: "test-key",
     adapter: {
-      async complete(request: { timeoutMs: number }) {
+      async complete(request: { timeoutMs: number; model: string; providerOptions: unknown }) {
         timeouts.push(request.timeoutMs);
+        asked.push({ provider, model: request.model, providerOptions: request.providerOptions });
         const step = next();
         if (step === "refuse") throw new ProviderError("providerRefused", "429");
-        if (step === "fail") throw new ProviderError("providerFailed", "500");
+        if (step === "fail" || step === "partial") throw new ProviderError("providerFailed", "500");
         return { text: step.text, usage: null, stopReason: step.stopReason, toolCalls: [] };
       },
-      async *stream(): AsyncGenerator<StreamEvent> {
+      async *stream(request: { model: string; providerOptions: unknown }): AsyncGenerator<StreamEvent> {
+        asked.push({ provider, model: request.model, providerOptions: request.providerOptions });
         const step = next();
         if (step === "refuse") throw new ProviderError("providerRefused", "429");
         if (step === "fail") throw new ProviderError("providerFailed", "500");
+        if (step === "partial") {
+          yield { type: "delta", text: "half" };
+          throw new ProviderError("providerRefused", "529 mid-stream");
+        }
         yield { type: "delta", text: step.text };
         yield { type: "done", usage: null, stopReason: step.stopReason };
       },
     },
   }),
-  imageAdapterFor: () => {
-    throw new Error("not used here");
-  },
+  imageAdapterFor: (provider: string) => ({
+    key: "test-key",
+    adapter: {
+      async createImage(request: { model: string; providerOptions: unknown }) {
+        asked.push({ provider, model: request.model, providerOptions: request.providerOptions });
+        const step = next();
+        if (step === "refuse") throw new ProviderError("providerRefused", "429");
+        if (step === "fail") throw new ProviderError("providerFailed", "500");
+        return { images: [{ bytes: new Uint8Array([1]), mimeType: "image/png" }], usage: null };
+      },
+    },
+  }),
 }));
 
-const { runTask, streamTask, RETRY_DELAYS_MS } = await import("./run");
+const { runTask, runImageTask, streamTask, RETRY_DELAYS_MS } = await import("./run");
 
 const input = { messages: [{ role: "user" as const, content: "hi" }] };
 
@@ -66,6 +101,9 @@ beforeEach(() => {
   timeouts.length = 0;
   script = [];
   calls = 0;
+  asked.length = 0;
+  standby = null;
+  timeoutOverride = null;
   vi.useFakeTimers();
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "info").mockImplementation(() => {});
@@ -151,17 +189,17 @@ describe("runTask — an answer cut off at maxTokens says so", () => {
   });
 });
 
-describe("streamTask — retried only before anything went out", () => {
-  async function collect(): Promise<StreamEvent[]> {
-    const events: StreamEvent[] = [];
-    const run = (async () => {
-      for await (const event of streamTask("chat", input)) events.push(event);
-    })();
-    await vi.runAllTimersAsync();
-    await run;
-    return events;
-  }
+async function collect(): Promise<StreamEvent[]> {
+  const events: StreamEvent[] = [];
+  const run = (async () => {
+    for await (const event of streamTask("chat", input)) events.push(event);
+  })();
+  await vi.runAllTimersAsync();
+  await run;
+  return events;
+}
 
+describe("streamTask — retried only before anything went out", () => {
   it("a refusal before the first token is retried, and the reader sees one answer", async () => {
     script = ["refuse", { text: "hello", stopReason: "end_turn" }];
     const events = await collect();
@@ -175,5 +213,116 @@ describe("streamTask — retried only before anything went out", () => {
     script = [{ text: "cut", stopReason: "length" }];
     await collect();
     expect(vi.mocked(console.warn).mock.calls.flat().join("\n")).toMatch(/cut off/);
+  });
+});
+
+// ── The standby (`fallback` in config/ai-models.json) ───────────────────────
+
+const OPENAI = { provider: "openai", model: "standby-model", providerOptions: { reasoning_effort: "low" } };
+const busy = () => Array.from({ length: RETRY_DELAYS_MS.length + 1 }, () => "refuse" as const);
+
+describe("runTask — the standby answers when the first company stays busy", () => {
+  it("after the retries, ONE attempt at the standby, with ITS model and ITS options", async () => {
+    standby = OPENAI;
+    script = [...busy(), { text: "from the standby", stopReason: "stop" }];
+    const result = await settle(runTask("chat", input));
+
+    expect(result).toMatchObject({ text: "from the standby", provider: "openai", model: "standby-model" });
+    expect(asked.map((a) => a.provider)).toEqual([...busy().map(() => "anthropic"), "openai"]);
+    // 🚨 The first company's options never travel: `thinking` would be an error at OpenAI.
+    expect(asked.at(-1)).toMatchObject({ model: "standby-model", providerOptions: { reasoning_effort: "low" } });
+    // Every attempt has its row, under the company that made it — the cost page bills the right account.
+    expect(recorded.map((r) => `${r.provider}:${r.outcome}`)).toEqual([
+      ...busy().map(() => "anthropic:providerRefused"),
+      "openai:ok",
+    ]);
+    expect(vi.mocked(console.warn).mock.calls.flat().join("\n")).toMatch(/asking the standby openai/);
+  });
+
+  it("a busy standby is asked once, never retried — the error is its own", async () => {
+    standby = OPENAI;
+    script = [...busy(), "refuse", { text: "never", stopReason: "stop" }];
+    const outcome = await settle(runTask("chat", input).catch((e) => e));
+    expect(outcome).toMatchObject({ code: "providerRefused" });
+    expect(calls).toBe(busy().length + 1);
+  });
+
+  it("🚨 never switches for anything but a refusal — a broken key must stay visible", async () => {
+    standby = OPENAI;
+    script = ["fail", { text: "would have hidden it", stopReason: "stop" }];
+    const outcome = await settle(runTask("chat", input).catch((e) => e));
+    expect(outcome).toMatchObject({ code: "providerFailed" });
+    expect(asked.map((a) => a.provider)).toEqual(["anthropic"]);
+  });
+
+  it("never switches for the live check (retry: false) — it must report the busy provider", async () => {
+    standby = OPENAI;
+    script = ["refuse", { text: "hidden", stopReason: "stop" }];
+    const outcome = await settle(runTask("chat", { ...input, retry: false }).catch((e) => e));
+    expect(outcome).toMatchObject({ code: "providerRefused" });
+    expect(calls).toBe(1);
+  });
+
+  it("never switches with too little of the budget left", async () => {
+    standby = OPENAI;
+    timeoutOverride = 4_000; // no retry fits, and neither does a standby
+    script = ["refuse", { text: "too late", stopReason: "stop" }];
+    const outcome = await settle(runTask("chat", input).catch((e) => e));
+    expect(outcome).toMatchObject({ code: "providerRefused" });
+    expect(calls).toBe(1);
+  });
+
+  it("without a standby, nothing changes: the first company's refusal", async () => {
+    script = [...busy(), { text: "never", stopReason: "stop" }];
+    const outcome = await settle(runTask("chat", input).catch((e) => e));
+    expect(outcome).toMatchObject({ code: "providerRefused" });
+    expect(asked.every((a) => a.provider === "anthropic")).toBe(true);
+  });
+});
+
+describe("streamTask — the standby, only before the first token", () => {
+  it("switches before anything went out; the reader sees ONE answer", async () => {
+    standby = OPENAI;
+    script = [...busy(), { text: "standby stream", stopReason: "stop" }];
+    const events = await collect();
+    expect(events.filter((e) => e.type === "delta")).toEqual([{ type: "delta", text: "standby stream" }]);
+    // The stream's own row names the standby; the first company's refusal keeps its row.
+    expect(recorded.map((r) => `${r.provider}:${r.outcome}`)).toEqual([
+      "anthropic:providerRefused",
+      "openai:ok",
+    ]);
+  });
+
+  it("🚨 never after a token went out — half from one company, half from another is no answer", async () => {
+    standby = OPENAI;
+    script = ["partial", { text: "would be glued on", stopReason: "stop" }];
+    const events: StreamEvent[] = [];
+    const run = (async () => {
+      for await (const event of streamTask("chat", input)) events.push(event);
+    })().catch((e) => e);
+    await vi.runAllTimersAsync();
+    expect(await run).toMatchObject({ code: "providerRefused" });
+    expect(asked.map((a) => a.provider)).toEqual(["anthropic"]);
+    expect(recorded.map((r) => `${r.provider}:${r.outcome}`)).toEqual(["anthropic:providerRefused"]);
+  });
+});
+
+describe("runImageTask — the standby draws when the first company is busy", () => {
+  it("one refusal, one picture from the standby, two rows", async () => {
+    standby = { provider: "gemini", model: "standby-image", providerOptions: {} };
+    script = ["refuse"];
+    const result = await settle(runImageTask("image", { prompt: "a cat" }));
+    expect(result).toMatchObject({ provider: "gemini", model: "standby-image" });
+    expect(recorded.map((r) => `${r.provider}:${r.outcome}`)).toEqual([
+      "anthropic:providerRefused",
+      "gemini:ok",
+    ]);
+  });
+
+  it("without a standby, a refusal is the answer — pictures are not retried", async () => {
+    script = ["refuse"];
+    const outcome = await settle(runImageTask("image", { prompt: "a cat" }).catch((e) => e));
+    expect(outcome).toMatchObject({ code: "providerRefused" });
+    expect(calls).toBe(1);
   });
 });

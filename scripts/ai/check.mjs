@@ -52,6 +52,7 @@ import {
   kindOfTask,
   mergedBinding,
   resolveBinding,
+  resolveFallback,
 } from "../../lib/ai/task-rules.mjs";
 import {
   estimateMicros,
@@ -243,6 +244,20 @@ for (const task of TASKS) {
   console.log(`    model      ${binding.model}${via}`);
   if (kind === "text") console.log(`    maxTokens  ${binding.maxTokens}`);
   console.log(`    per call   ~ ${estimate}`);
+
+  // The standby, when one is set and usable here. A standby written down but
+  // NOT usable on this machine is a problem, said in the block below — here it
+  // would read like a promise.
+  const standby = resolveFallback(models, task, configured);
+  if (standby) {
+    console.log(`    standby    ${standby.provider} · ${standby.model}  (only when ${binding.provider} stays busy)`);
+    if (
+      !priceFor(prices, standby.provider, standby.model) &&
+      !PROVIDERS_REPORTING_COST.includes(standby.provider)
+    ) {
+      unpriced.push(priceKey(standby.provider, standby.model));
+    }
+  }
 
   // The one thing a key alone does not tell you. Said here, beside the task, so
   // it is answered at the moment somebody wonders — the problems block below
