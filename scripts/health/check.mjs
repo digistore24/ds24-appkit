@@ -60,7 +60,8 @@ import "../lib/env.mjs";
 import { resolveAddress } from "../lib/host-env.mjs";
 import { ENVIRONMENTS } from "../dev/errors-remote.mjs";
 import { aggregate, outcomeFrom, recordFrom, renderVerdict } from "../security/rules.mjs";
-import { VERDICT_TEXTS } from "./rules.mjs";
+import { VERDICT_TEXTS, provesLiveHealth } from "./rules.mjs";
+import { recordProof } from "../dev/proofs.mjs";
 import { writeHealthRecord } from "./record.mjs";
 import { errors } from "./probes/errors.mjs";
 import { ipn } from "./probes/ipn.mjs";
@@ -226,6 +227,12 @@ export async function healthCheck(argv = [], env = process.env) {
   const record = recordFrom(outcomes, { now: Date.now(), template: templateVersion() });
   writeHealthRecord(record);
 
+  // What `journey` shows as "tested" for going live (scripts/dev/proofs.mjs) —
+  // only for the PRODUCTION address, only when every probe answered and nothing
+  // serious is open (`provesLiveHealth`).
+  const summary = aggregate(outcomes);
+  if (provesLiveHealth(target, summary, env, ENVIRONMENTS.production.urlVar)) recordProof("health-prod");
+
   // This story MEASURES and RECORDS. It adds no line to the session greeting and
   // sends no mail — one producer per channel, and neither of those is this file.
   if (asData) console.log(JSON.stringify(asJson(record, outcomes, target), null, 2));
@@ -234,7 +241,7 @@ export async function healthCheck(argv = [], env = process.env) {
     console.log(renderVerdict(outcomes, VERDICT_TEXTS));
   }
 
-  return aggregate(outcomes).failing ? 1 : 0;
+  return summary.failing ? 1 : 0;
 }
 
 // Run only when this file IS the command — compared as a resolved path rather

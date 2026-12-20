@@ -40,9 +40,12 @@ export async function generateMetadata() {
 // `process.cwd()` and not the scripts' own location: bundled, `import.meta.url`
 // points into `.next/`, and the project root is where Next runs.
 
-const PROOF_LABEL: Record<string, "proofPurchaseLocal" | "proofLiveIpnProd"> = {
+// Keyed by every proof id, so a new proof without a label is a type error
+// rather than a proof the page silently leaves out.
+const PROOF_LABEL: Record<keyof typeof PROOFS, "proofPurchaseLocal" | "proofLiveIpnProd" | "proofHealthProd"> = {
   "purchase-local": "proofPurchaseLocal",
   "live-ipn-prod": "proofLiveIpnProd",
+  "health-prod": "proofHealthProd",
 };
 
 function StateBadge({ state, label }: { state: OpsComponentState; label: string }) {
@@ -147,7 +150,7 @@ export default async function LaunchPage() {
                     <li key={id} className="flex items-start gap-2">
                       <CheckCircle2 aria-hidden className="text-primary mt-0.5 size-4 shrink-0" />
                       <span>
-                        {t(PROOF_LABEL[id])}
+                        {t(PROOF_LABEL[id as keyof typeof PROOFS])}
                         <span className="text-muted-foreground"> · {t("testedAt", { date: date(proof.at) })}</span>
                       </span>
                     </li>

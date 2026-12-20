@@ -908,7 +908,7 @@ export const JOURNEY = [
     // address it was given and the prod IPN connection it registered there.
     // `notValue` keeps a `localhost` APP_URL_PROD from counting.
     trace: { kind: "env", keys: ["APP_URL_PROD", "DIGISTORE_IPN_DOMAIN_ID_PROD"], notValue: "localhost" },
-    proofs: ["live-ipn-prod"],
+    proofs: ["live-ipn-prod", "health-prod"],
     declined: null,
     alsoFrom: [],
     handsTo: "operate",

@@ -936,6 +936,7 @@
     "testedAt": "testé le {date}",
     "proofPurchaseLocal": "Un achat simulé a débloqué l'accès sur cette machine",
     "proofLiveIpnProd": "L'app en production accepte la signature de Digistore24",
+    "proofHealthProd": "L'app en production a répondu à tous les contrôles de santé, rien de grave en suspens",
     "liveTitle": "Cette app, maintenant",
     "liveBody": "Ce que cette app en marche dit elle-même des notifications de paiement, des e-mails et des fichiers.",
     "ipnTitle": "Notifications de paiement (IPN)",

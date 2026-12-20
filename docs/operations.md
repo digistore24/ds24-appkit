@@ -70,10 +70,13 @@ command exists rather than a paragraph somewhere:
 - **Set up and TESTED are two different answers.** A step is *done* when the
   files say it is set up; when a command has also PROVED it works, the row adds
   *"tested 2026-12-19: a simulated purchase unlocked access on this machine"*.
-  Two commands write such a proof, at the moment they pass:
-  `ds24-ipn-simulate` (step 2.2 — the app's half of a purchase) and
+  Three commands write such a proof, at the moment they pass:
+  `ds24-ipn-simulate` (step 2.2 — the app's half of a purchase),
   `ds24-ipn-secrets --env prod` (step 3.2 — the live app accepts Digistore24's
-  signature). A proof never ticks a step by itself, and it is kept in
+  signature) and `health` against the `APP_URL_PROD` address (step 3.2 — every
+  probe answered and nothing at HIGH or above is open; a run with a probe
+  *not asked*, or against staging, proves nothing). A proof never ticks a step
+  by itself, and it is kept in
   `.dev/proofs.json` — ids and dates, nothing else, local to this machine.
   **The same picture is a page for the operator**: `/dashboard/admin/launch`
   (owner only) shows the phases with their required steps, the next step, the

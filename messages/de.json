@@ -936,6 +936,7 @@
     "testedAt": "getestet am {date}",
     "proofPurchaseLocal": "Ein simulierter Kauf hat auf diesem Rechner freigeschaltet",
     "proofLiveIpnProd": "Die Live-App nimmt die Signatur von Digistore24 an",
+    "proofHealthProd": "Die Live-App hat jede Gesundheitsprüfung beantwortet, nichts Ernstes offen",
     "liveTitle": "Diese App, jetzt",
     "liveBody": "Was diese laufende App selbst über Kaufmeldungen, Mailversand und Dateien sagt.",
     "ipnTitle": "Kaufmeldungen (IPN)",

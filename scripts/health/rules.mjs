@@ -203,3 +203,38 @@ export function errorLadderFindings(found, window, url) {
   const more = list.length - shown.length;
   return { findings, more };
 }
+
+/**
+ * Did this run PROVE that the live app is healthy — the proof `journey` shows
+ * as "tested" on the go-live step (`health-prod` in scripts/dev/proofs.mjs)?
+ *
+ * Three things, all of them, and the default is no:
+ *
+ *   · the address IS production: it came from `APP_URL_PROD`, or a `--url`
+ *     with the same origin. The record on disk deliberately carries no address
+ *     (record.mjs), so this is the one moment the environment is known —
+ *     a staging app or a typo'd `--url` must never tick the live step.
+ *   · never a local address, whatever variable it came from.
+ *   · every probe ANSWERED (`complete`) and nothing at HIGH or above is open.
+ *     🚨 A skipped probe is not a healthy one: "the media store could not be
+ *     asked" read as "tested" is exactly the false comfort the proof exists
+ *     to replace.
+ *
+ * @param {{ url?: string, from?: string, local?: boolean } | null} target
+ * @param {{ complete?: boolean, failing?: boolean }} summary `aggregate(outcomes)`
+ * @param {Record<string, string | undefined>} env
+ * @param {string} prodVar the variable that holds the live address
+ */
+export function provesLiveHealth(target, summary, env = {}, prodVar = "APP_URL_PROD") {
+  if (!target?.url || target.local !== false) return false;
+  if (summary?.complete !== true || summary?.failing !== false) return false;
+  if (target.from === prodVar) return true;
+  if (target.from !== "--url") return false;
+  const live = String(env?.[prodVar] ?? "").trim();
+  if (!live) return false;
+  try {
+    return new URL(target.url).origin === new URL(live).origin;
+  } catch {
+    return false;
+  }
+}

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { journeyState } from "./journey.mjs";
 import { PROOFS, proofsPath, readProofs, recordProof } from "./proofs.mjs";
+import { provesLiveHealth } from "../health/rules.mjs";
 
 const roots: string[] = [];
 const fresh = () => {
@@ -80,5 +81,41 @@ describe("journey — tested is an annotation, never a state", () => {
     const read = (f: string) => readFileSync(new URL(`../ds24/${f}`, import.meta.url), "utf8");
     expect(read("ipn-simulate.mjs")).toContain('recordProof("purchase-local")');
     expect(read("ipn-secrets.mjs")).toMatch(/if \(target === "prod"\) recordProof\("live-ipn-prod"\)/);
+    const health = readFileSync(new URL("../health/check.mjs", import.meta.url), "utf8");
+    expect(health).toMatch(/if \(provesLiveHealth\(target, summary, env, ENVIRONMENTS\.production\.urlVar\)\) recordProof\("health-prod"\)/);
+  });
+
+  it("the go-live step shows the health proof too, the newer of its two", () => {
+    const later = "2026-12-20T09:00:00.000Z";
+    const state = journeyState({ proofs: { "live-ipn-prod": { at }, "health-prod": { at: later } } });
+    expect(row(state, "go-live").tested).toEqual({ id: "health-prod", at: later, what: PROOFS["health-prod"] });
+    expect(row(state, "go-live").state).not.toBe("done");
+  });
+});
+
+describe("provesLiveHealth — only a complete, clean run against PRODUCTION is a proof", () => {
+  const clean = { complete: true, failing: false };
+  const env = { APP_URL_PROD: "https://app.example.com" };
+  const prod = { url: "https://app.example.com", from: "APP_URL_PROD", local: false };
+
+  it("the production address from the .env, every probe answered, nothing serious: proof", () => {
+    expect(provesLiveHealth(prod, clean, env)).toBe(true);
+  });
+
+  it("a --url with production's origin is the same app", () => {
+    expect(provesLiveHealth({ url: "https://app.example.com/", from: "--url", local: false }, clean, env)).toBe(true);
+  });
+
+  it.each([
+    ["🚨 a probe that could not answer", prod, { complete: false, failing: false }, env],
+    ["something HIGH open", prod, { complete: true, failing: true }, env],
+    ["an empty summary", prod, {}, env],
+    ["the staging address", { url: "https://test.example.com", from: "APP_URL_STAGING", local: false }, clean, env],
+    ["a --url that is not production", { url: "https://test.example.com", from: "--url", local: false }, clean, env],
+    ["a --url with no APP_URL_PROD to compare", { url: "https://app.example.com", from: "--url", local: false }, clean, {}],
+    ["a local app, even from APP_URL_PROD", { url: "http://localhost:3000", from: "APP_URL_PROD", local: true }, clean, env],
+    ["no target at all", null, clean, env],
+  ])("never: %s", (_, target, summary, e) => {
+    expect(provesLiveHealth(target, summary, e)).toBe(false);
   });
 });

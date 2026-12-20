@@ -29,7 +29,9 @@ tested is the state a beginner asks about in their own words — *"I created the
 products — does buying actually unlock anything?"* (field report 2026-11). The
 answer is one command, `node run.mjs ds24-ipn-simulate --product <key>`, offered
 before anything else is built on top; after go-live, `ds24-ipn-secrets --env
-prod --check` is the same question for the live app.
+prod --check` is the same question for the live app, and `node run.mjs health`
+(on the `APP_URL_PROD` address, with its secrets in the `.env`) proves the rest
+of it is healthy.
 
 ## A file that exists and is thin
 

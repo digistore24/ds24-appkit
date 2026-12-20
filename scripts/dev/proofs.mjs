@@ -16,6 +16,8 @@
 //   purchase-local   ds24-ipn-simulate: a signed payment unlocked access here
 //   live-ipn-prod    ds24-ipn-secrets --env prod: the live app accepted
 //                    Digistore24's signature
+//   health-prod      health on the APP_URL_PROD address: every probe
+//                    answered, nothing at HIGH or above open
 //
 // Ids and dates only. No address, no order id, no e-mail: the same rule the
 // health record keeps (scripts/health/record.mjs), for the same reason — this
@@ -33,6 +35,7 @@ const PROJECT_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const PROOFS = {
   "purchase-local": "a simulated purchase unlocked access on this machine",
   "live-ipn-prod": "the live app accepted Digistore24's signature",
+  "health-prod": "the live app answered every health check, nothing serious open",
 };
 
 export const proofsPath = (root = PROJECT_ROOT) => join(root, ".dev", "proofs.json");
