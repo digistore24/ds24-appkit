@@ -135,8 +135,10 @@ const CMD_UNQUOTABLE = /"/;
 export function cmdQuote(argument) {
   const text = String(argument);
   if (CMD_UNQUOTABLE.test(text)) {
+    // The argument itself stays out of the message: `ds24-ipn-secrets` hands
+    // `KEY=<live secret>` through here, and an error ends up in a transcript.
     throw new Error(
-      `✗ cannot pass ${JSON.stringify(text)} through cmd.exe — a double quote has no honest escaping here`,
+      "✗ cannot pass an argument through cmd.exe — it contains a double quote, which has no honest escaping here",
     );
   }
   return text === "" || CMD_SYNTAX.test(text) ? `"${text}"` : text;

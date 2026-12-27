@@ -59,6 +59,8 @@ describe("an argument on its way to cmd.exe", () => {
     // disagree about `"`. Nothing in this template produces one; a refusal says
     // so out loud rather than producing a command line that is subtly wrong.
     expect(() => cmdQuote('say "hi"')).toThrow(/double quote/);
+    // 🚨 And never repeats it: the argument can be KEY=<a live secret>.
+    expect(() => cmdQuote('KEY=s3cr3t"x')).toThrow(/^(?!.*s3cr3t)/);
   });
 
   it("passes % and ! through, because a percent-encoded URL is normal", () => {

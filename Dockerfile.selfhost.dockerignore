@@ -1,10 +1,13 @@
 # What never goes into the image (Dockerfile.selfhost). Secrets first: every value comes
 # from the host's environment at run time, never from a file baked in.
 # Nobody loads this file in this app's checks — see Dockerfile.selfhost.
-.env*
-!.env.example
-*.pem
-*.key
+# `**/` because a bare name matches only at the top: a worktree of a coding agent
+# carries its own copy of .env further down (.worktreeinclude).
+**/.env*
+!**/.env.example
+**/*.pem
+**/*.key
+.claude/worktrees
 # Machine state and build output — the image builds its own.
 node_modules
 .next

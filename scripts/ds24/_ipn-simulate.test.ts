@@ -100,6 +100,11 @@ describe("who may simulate", () => {
     expect(simulateRefusal({ ...dev, NODE_ENV: "production" })).toMatch(/DEV only/);
   });
 
+  it("🚨 an app on this machine that writes to a database elsewhere may not", () => {
+    expect(simulateRefusal({ ...dev, DATABASE_URL: "postgres://u:p@db.example.com:5432/app" })).toMatch(/DEV only/);
+    expect(simulateRefusal({ ...dev, DATABASE_URL: "postgres://app:app@localhost:5432/app" })).toBeNull();
+  });
+
   it("without a passphrase it says where one comes from", () => {
     expect(simulateRefusal({ APP_ENV: "development" })).toMatch(/ds24-sync/);
   });

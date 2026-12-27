@@ -26,6 +26,10 @@ describe("render.yaml", () => {
     expect(render.match(/^\s*plan:/gm)).toHaveLength(2);
   });
 
+  it("🚨 keeps the database closed to the internet", () => {
+    expect(render).toMatch(/^databases:$[\s\S]*^\s*ipAllowList: \[\]$/m);
+  });
+
   it("checks a route that exists", () => {
     expect(render).toMatch(/^\s*healthCheckPath:\s*\/api\/healthz$/m);
     expect(existsSync(path.join(ROOT, "app", "api", "healthz", "route.ts"))).toBe(true);
@@ -44,7 +48,11 @@ describe("render.yaml", () => {
 
 describe("Dockerfile.selfhost", () => {
   it("🚨 keeps .env out of the image and migrates before it serves", () => {
-    expect(read("Dockerfile.selfhost.dockerignore")).toMatch(/^\.env\*$/m);
+    expect(read("Dockerfile.selfhost.dockerignore")).toMatch(/^\*\*\/\.env\*$/m);
+    // The older builder never reads that list, so the build stage looks again,
+    // after the copy and before anything is built.
+    const image = read("Dockerfile.selfhost");
+    expect(image).toMatch(/^COPY \. \.$[\s\S]*^RUN found=.*-name '\.env\*'[\s\S]*exit 1; fi$[\s\S]*^RUN npm run build/m);
     expect(read("Dockerfile.selfhost")).toMatch(/^CMD \["node", "scripts\/docker-start\.mjs"\]$/m);
     expect(read("scripts/docker-start.mjs")).toMatch(/migrate\.mjs/);
   });

@@ -99,7 +99,14 @@ console.log(`  keys:  ${HOST_KEYS.join(", ")}  (values from ${HOST_KEYS.map((k) 
 // ── a file, for a host that only takes a pasted or uploaded .env ───────────
 if (envFile) {
   mkdirSync(dirname(envFile), { recursive: true });
-  writeFileSync(envFile, envFileText(values), { mode: 0o600 });
+  try {
+    // `wx`: only a NEW file gets the mode. An existing one would keep its own,
+    // readable by everybody on this machine — or be somebody's .env.
+    writeFileSync(envFile, envFileText(values), { mode: 0o600, flag: "wx" });
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+    stop(`${envFile} is already there — nothing was written. Delete it, or name another file.`, 2);
+  }
   console.log(`✓ written: ${envFile} — the three lines, for the host's environment settings.`);
   console.log(
     "  Paste or upload them there, redeploy, and DELETE the file: it holds the live passphrase.\n" +

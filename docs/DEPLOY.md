@@ -375,6 +375,9 @@ mail, bucket, Digistore24. Both plans in it are paid on purpose (*The free
 tiers*, above); look the prices up before you click *Deploy Blueprint*. The
 file was checked against Render's own JSON schema on 2026-12-19 and has not yet
 been run against Render itself — the click path below is the one that has.
+Its database takes **no connection from outside** (`ipAllowList: []`). A command
+run from your own machine against it needs your IP address on that list first:
+the database's page → *Networking*; take it off again afterwards.
 
 **The deploy, by hand:**
 
@@ -383,7 +386,9 @@ been run against Render itself — the click path below is the one that has.
    - Start command: `npm run start`
 2. *New → Postgres*, then copy its **Internal Database URL** into the web
    service as `DATABASE_URL`. Internal, not external: same data centre, no
-   public hop, and no SSL to configure.
+   public hop, and no SSL to configure. Then close the external address: a new
+   Render database accepts connections from everywhere, so remove `0.0.0.0/0`
+   under its *Networking* settings. The app does not use that address.
 3. Environment: everything from the table above, under *Environment*.
 4. **Pre-Deploy Command:** `npm run db:migrate`. It exists on paid instance
    types only — one more reason Free is not a saving here. On a plan without it,

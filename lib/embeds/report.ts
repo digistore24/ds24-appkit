@@ -12,7 +12,7 @@
 // readers are protected by that: the log, and the coding agent that reads it and
 // must not find a stranger's sentence there.
 import { providerFor } from "./providers.mjs";
-import { USES } from "./policy.mjs";
+import { USES, isPlainHost } from "./policy.mjs";
 
 const MAX_PATH = 80;
 
@@ -58,6 +58,9 @@ export function reportLine(body: unknown, { everything }: { everything: boolean 
   try {
     const url = new URL(blocked);
     if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    // A parsed origin is not harmless yet: the line stands next to a command
+    // somebody pastes the address into. See isPlainHost().
+    if (!isPlainHost(url.hostname)) return null;
     origin = url.origin;
   } catch {
     return null;

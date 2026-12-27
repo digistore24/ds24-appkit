@@ -6,6 +6,7 @@
 import crypto from "node:crypto";
 import { readFileSync } from "node:fs";
 
+import { isLocalDatabaseUrl } from "../lib/media-env.mjs";
 import { syncEnvFromAppEnv } from "./_env.mjs";
 
 const VECTORS_URL = new URL("../../lib/digistore/ipn-vectors.json", import.meta.url);
@@ -22,6 +23,11 @@ export function simulateRefusal(env) {
     return `APP_ENV is "${env.APP_ENV}" — a simulated purchase exists in DEV only. On a deployed app, a real test purchase is the proof.`;
   }
   if (env.NODE_ENV === "production") return "NODE_ENV is production — DEV only.";
+  // The app on this machine writes to whatever DATABASE_URL names. Pointed at the
+  // live database, a "simulated" purchase would hand out real access there.
+  if (!isLocalDatabaseUrl(env.DATABASE_URL)) {
+    return "DATABASE_URL is not a database on this machine — a simulated purchase would grant real access in it. DEV only.";
+  }
   if (!env.DIGISTORE_IPN_PASSPHRASE) {
     return (
       "DIGISTORE_IPN_PASSPHRASE is not in .env, so the app would refuse every signature. " +

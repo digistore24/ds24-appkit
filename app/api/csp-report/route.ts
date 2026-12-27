@@ -20,7 +20,7 @@ const MAX_BODY = 8 * 1024;
 // log, whose window holds 500 lines, and a per-caller key can be forged.
 const BUCKET = "csp-report";
 const LIMIT = { max: 60, windowMs: 60 * 60_000 };
-/** Outside DEV a line is written once per process; the second one says nothing new. */
+/** Outside DEV a line is written once while it is remembered; the second one says nothing new. */
 const MAX_SEEN = 200;
 const seen = new Set<string>();
 
@@ -40,7 +40,10 @@ export async function POST(request: Request): Promise<Response> {
   const line = reportLine(body.value, { everything: dev });
   if (!line) return done();
   if (!dev) {
-    if (seen.has(line) || seen.size >= MAX_SEEN) return done();
+    if (seen.has(line)) return done();
+    // Full means: forget, not refuse. Refusing let 200 made-up reports silence
+    // every real one until the next restart. The hourly limit caps the volume.
+    if (seen.size >= MAX_SEEN) seen.clear();
     seen.add(line);
   }
   record(BUCKET, "app", LIMIT);

@@ -22,7 +22,7 @@ import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
 import { Figure } from "@/components/ui/figure";
-import { PROVIDERS, providerFor } from "@/lib/embeds/providers.mjs";
+import { PROVIDERS, embedTarget, providerFor } from "@/lib/embeds/providers.mjs";
 import { cn } from "@/lib/utils";
 
 export interface EmbedProps {
@@ -41,15 +41,17 @@ export interface EmbedProps {
 
 export function Embed({ src, title, poster, height, allow, className }: EmbedProps) {
   const t = useTranslations("embeds");
-  const foreign = /^https?:/i.test(src) ? new URL(src) : null;
-  const [agreed, setAgreed] = useState(foreign === null);
+  const target = embedTarget(src);
+  // The address that was agreed to, not a bare yes: another `src` asks again.
+  const [agreed, setAgreed] = useState<string | null>(null);
 
   const shape = cn("w-full overflow-hidden rounded-md", !height && "aspect-video", className);
   const style = height ? { height } : undefined;
 
-  if (!agreed && foreign) {
-    const provider = providerFor(foreign.origin);
-    const name = provider ? PROVIDERS[provider].label : foreign.host;
+  if (target === null) return null;
+  if (target !== "own" && agreed !== target.origin) {
+    const provider = providerFor(target.origin);
+    const name = provider ? PROVIDERS[provider].label : target.host;
     return (
       <div className={cn("relative bg-muted", shape)} style={style}>
         {poster && (
@@ -58,7 +60,7 @@ export function Embed({ src, title, poster, height, allow, className }: EmbedPro
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center">
           <p className="font-medium">{title}</p>
           <p className="max-w-md text-sm">{t("consentBody", { name })}</p>
-          <Button onClick={() => setAgreed(true)}>{t("consentAction", { name })}</Button>
+          <Button onClick={() => setAgreed(target.origin)}>{t("consentAction", { name })}</Button>
         </div>
       </div>
     );

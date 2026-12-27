@@ -41,7 +41,8 @@ green, and the sign-in test would otherwise just wait for a mail that never come
 
 The development login does not exist on the live app, so without an account smoke can
 only watch the protected pages redirect. Provision the smoke member with the
-production `DATABASE_URL` set exactly as for `user-create` in step 3:
+production `DATABASE_URL` set exactly as for `user-create` in step 3 (on Render the
+database answers only addresses listed under its *Networking*: add yours first):
 
 ```
 DATABASE_URL="postgres://…" node run.mjs smoke-account --apply

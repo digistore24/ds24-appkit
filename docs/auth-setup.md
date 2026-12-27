@@ -183,6 +183,12 @@ SMTP_PASSWORD=…
 SMTP_FROM=login@your-domain.de
 ```
 
+The connection is always encrypted: on port 587 the app insists on STARTTLS and
+sends nothing, not even the login, to a server that does not offer it (the error
+is `ETLS`). Such a server is misconfigured or somebody is on the line. Use port
+465 with `SMTP_SECURE=true`, or option A or B. Only a mail catcher on
+`localhost` is exempt.
+
 If **none of the three** is set, email sign-in is not offered. When more than one
 is complete, Postmark wins, then Brevo, then SMTP — `mail-setup` comments the
 others out, so that only happens by hand.

@@ -86,3 +86,8 @@ databases:
   - name: my-app-db
     plan: 0.1c-256mb
     region: frankfurt
+    # 🚨 Nobody from outside. Left out, Render opens a new database to every
+    # address on the internet. The app uses the internal one and is not affected;
+    # a command run from your own machine needs your IP here for as long as it
+    # runs (docs/DEPLOY.md → Render — the steps).
+    ipAllowList: []

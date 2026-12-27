@@ -144,7 +144,15 @@
 // the mail to somebody else as well, high, fixed in 10.6.8 — and sign-in links
 // travel through it.
 //
-// Section 1a says "this app asks for ^9" of nodemailer; it has been ^10 since.
+// `2026-12-27`, the same three-source check again, and `npm audit` again at 0.
+// nodemailer: another crafted address that reaches a second recipient (high,
+// 10.6.11) and five more that are fixed in the 11 line only, up to 11.4.1.
+// next-intl: an open redirect and two proxy bypasses, 4.17.5. js-yaml: 4.3.3
+// (section 1d). And `@formatjs/intl-localematcher` under next-intl, which kept
+// every made-up `Accept-Language` in memory for good (high, 0.10.4) — the
+// lockfile already had it, the range next-intl asks for does not promise it.
+//
+// Section 1a says "this app asks for ^9" of nodemailer; it has been ^11 since.
 // The reason for the override is unchanged: one resolution instead of an
 // ERESOLVE block.
 //
@@ -297,8 +305,8 @@ const BRACE_EXPANSION_FLOORS: Record<string, string> = { "1": "1.1.18", "5": "5.
 const ADVISORY_FLOORS: Record<string, { floor: string; advisory: string }> = {
   nanoid: { floor: "3.3.17", advisory: "GHSA-2v37-7h3g-55p8, high, and in what the app SHIPS" },
   sharp: { floor: "0.35.0", advisory: "the libvips CVEs next's own ^0.34.5 range sits in" },
-  "js-yaml": { floor: "4.3.2", advisory: "GHSA-2883-xcg3-v3hh, high, dev-only through eslint (section 1d)" },
-  nodemailer: { floor: "10.6.8", advisory: "mail to a recipient nobody named, high (section 1f)" },
+  "js-yaml": { floor: "4.3.3", advisory: "GHSA-2xrw-5p2q-h55j, high, dev-only through eslint (section 1d)" },
+  nodemailer: { floor: "11.4.1", advisory: "mail to a recipient nobody named, high (section 1f)" },
   zod: { floor: "4.6.6", advisory: "GHSA-mrhx-c7xc-m3w5, high, imported by nothing here (section 1e)" },
 };
 
@@ -507,12 +515,13 @@ describe("the overrides that hold a named advisory out of the tree", () => {
   });
 });
 
-describe("the direct dependencies whose advisories npm audit did not know", () => {
+describe("the shipped packages whose advisories npm audit did not know", () => {
   // Section 1f. A range in package.json is not enough — `^16.4.2` covers the
   // vulnerable 16.5.1 as well — so the lockfile is what gets asked.
   it.each([
     ["next", "16.5.2"],
-    ["next-intl", "4.17.3"],
+    ["next-intl", "4.17.5"],
+    ["@formatjs/intl-localematcher", "0.10.4"],
   ])("%s is at or above %s", (name, floor) => {
     const copies = resolved(name);
     expect(copies.length).toBeGreaterThan(0);

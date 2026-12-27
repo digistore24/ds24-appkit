@@ -107,6 +107,18 @@ describe("SMTP", () => {
     expect(requests).toEqual([]);
   });
 
+  it("🚨 never sends the password over a line without TLS, except to this machine", async () => {
+    await sendMail(env, MAIL);
+    expect(smtpOptions).toMatchObject({ requireTLS: true });
+    // A host that merely starts like a local one is not local.
+    await sendMail({ ...env, SMTP_HOST: "localhost.example.com" }, MAIL);
+    expect(smtpOptions).toMatchObject({ requireTLS: true });
+    for (const SMTP_HOST of ["localhost", "127.0.0.1", "::1"]) {
+      await sendMail({ ...env, SMTP_HOST }, MAIL);
+      expect(smtpOptions, SMTP_HOST).toMatchObject({ requireTLS: false });
+    }
+  });
+
   it("turns a connection timeout into a sentence that names the direction", async () => {
     // What nodemailer threw on every sign-in on a host that blocks SMTP.
     const original = Object.assign(new Error("Connection timeout"), { code: "ETIMEDOUT", command: "CONN" });

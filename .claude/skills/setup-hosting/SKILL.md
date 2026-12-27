@@ -333,7 +333,8 @@ gets there first, and that may be a customer.
 
 Create it yourself — in the host's shell (Render: the service's *Shell* tab),
 or from here with the production connection string for this one command
-(Render: the database's *External Database URL*):
+(Render: the database's *External Database URL*; it answers only addresses
+listed under *Networking*, so add yours for this and remove it afterwards):
 
 ```
 node run.mjs user-create --email <the user's address> --role owner --apply

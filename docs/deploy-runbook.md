@@ -108,7 +108,7 @@ The migration created every table and filled none.
 
 | # | Task | Who | Command | Done when |
 |---|---|---|---|---|
-| D1 | The operator account — before anybody else signs in | you | in the host's shell: `node run.mjs user-create --email <operator> --role owner --apply`; or on this machine with the production connection string for this one command: `DATABASE_URL="postgres://…" node run.mjs user-create …` (Render: *External Database URL*) | "✓ User set … (role: owner)"; the operator signs in by mail |
+| D1 | The operator account — before anybody else signs in | you | in the host's shell: `node run.mjs user-create --email <operator> --role owner --apply`; or on this machine with the production connection string for this one command: `DATABASE_URL="postgres://…" node run.mjs user-create …` (Render: *External Database URL*, and your IP address under the database's *Networking* while you need it) | "✓ User set … (role: owner)"; the operator signs in by mail |
 | D2 | The app's content | you | `node run.mjs content-publish --env prod` (dry run), then `--apply` — needs `SETUP_KEY_PROD` and the setup surface on (`docs/setup-mcp.md`); otherwise the shell pair in `docs/content.md` | `node run.mjs content-check --env prod` green |
 | D3 | A way in for the smoke test | you | `DATABASE_URL="postgres://…" node run.mjs smoke-account --apply` | it wrote the smoke password into `.env` |
 
